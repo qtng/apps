@@ -555,29 +555,41 @@ window.notesApp = { store, ready, flush() } is for the tests.
     $('set-style').append(b);
   }
 
-  // The width of the pages is fixed with the document (format.width, in characters of the text: as many as fit on the screen where it was made at
-  // 32 px, at most 23), so that zooming never breaks the lines or columns differently. Shown, it fills the width of the screen (smaller where it does
-  // not fit, larger up to twice its size where there is room): that is 100% there. The zoom (the slider) is not kept: every document opens at 100%.
-  const BASE = 32;
+  // The page is 1200 px of the document long (2026-12-03): horizontal its width (the text flows down without end), vertical its height (the columns
+  // go on to the left without end). On opening it is zoomed to fit the screen (`fit`: the width of the field, a vertical page its height); that
+  // is 100 %. The zoom (the slider, reading only) is not kept: every document opens at 100 %. The font size of the document (format.textSize, px of
+  // the page) scales only the text in its page, so that more or less fits on it.
+  const BASE = 32, PAGE = 1200;
   try { localStorage.removeItem('nomNotesZoom'); } catch (e) { /* nothing kept */ }   // the zooms an earlier version kept
   const room = () => { const f = $('field'), cs = getComputedStyle(f); return Math.max(160, f.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)); };
-  const MAX_CHARS = 23;
-  const pageWidth = () => Math.min(MAX_CHARS, Math.round(room() / BASE * 10) / 10);   // in characters of 32 px, at most 23
-  // Two sizes: the zoom (reading only, the slider of the title bar, not kept) scales the page and its text together; the font size of the
-  // document (editing, format.textSize: 14 … 96 px, 24 by default; kept and synced) scales only the text in its page of
-  // fixed width, so that more or less fits on a page. The unit (--unit) is 32 px at 100 % (more on a wide screen), the page is format.width units
-  // wide, the text is textSize / 32 of a unit, i.e. textSize px. (Later a size of
-  // a paragraph or a character can be relative to the text of the document, in em.)
-  let zoom = 100;
+  // the height for a vertical page: the field without its padding at the top and a margin below (its big padding below is room for the keyboard)
+  const roomHigh = () => { const f = $('field'), cs = getComputedStyle(f); return Math.max(160, f.clientHeight - parseFloat(cs.paddingTop) - 16); };
+  // the direction of a stored document (the first group, or a section of the first version); new documents are vertical
+  const verticalOf = doc => {
+    const find = n => { if (!n || typeof n !== 'object') return null; if (n.attrs && (n.attrs.dir === 'h' || n.attrs.dir === 'v')) return n.attrs.dir; for (const c of n.content || []) { const d = find(c); if (d) return d; } return null; };
+    return find(doc && doc.content) !== 'h';
+  };
+  let zoom = 100, fit = 1, fitWidth = 0, fitVertical = null;
+  function measureFit(vertical) {
+    fitWidth = $('field').clientWidth;
+    fitVertical = vertical;
+    fit = (vertical ? roomHigh() : room()) / PAGE;
+  }
   function applySize(relayout = true) {   // a zoom alone needs no new layout: the layout is in em
-    const doc = state.current, w = doc && doc.format && doc.format.width > 0 ? doc.format.width : pageWidth();
-    // the document fills the width of the screen: smaller where it does not fit, larger where there is room, but at most twice its size
-    const fit = Math.min(2, room() / (w * BASE)), unit = BASE * fit * zoom / 100, scale = textSizeOf(doc) / BASE;
-    document.documentElement.style.setProperty('--page-em', String(w));
-    document.documentElement.style.setProperty('--unit', unit.toFixed(2) + 'px');
-    document.documentElement.style.setProperty('--doc-size', (unit * scale).toFixed(2) + 'px');
+    const doc = state.current, s = fit * zoom / 100, set = (k, v) => document.documentElement.style.setProperty(k, v);
+    set('--page', (PAGE * s).toFixed(2) + 'px');
+    set('--room', room().toFixed(0) + 'px');
+    set('--unit', (BASE * s).toFixed(3) + 'px');   // the zoom keeps the point under the fingers in these units
+    set('--doc-size', (textSizeOf(doc) * s).toFixed(2) + 'px');
     if (relayout) NomEditor.relayout();
   }
+  // the direction changed (the button of the bar): the page fits the screen again
+  new MutationObserver(() => {
+    const pm = $('editor').querySelector('.ProseMirror');
+    if (!pm || !state.current) return;
+    const v = pm.classList.contains('v');
+    if (fitVertical !== null && v !== fitVertical) { measureFit(v); applySize(); }
+  }).observe($('editor'), { subtree: true, attributes: true, attributeFilter: ['class'] });
   const step25 = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round((Number(v) || 100) / 25) * 25));
   // the zoom: the point of the document under `at` (client coordinates; default the middle of the field) stays where it is; on opening a vertical
   // page begins at its right edge (a page wider than the screen scrolls sideways)
@@ -672,14 +684,8 @@ window.notesApp = { store, ready, flush() } is for the tests.
     applySize();
   };
   $('set-size').addEventListener('change', () => { setFontSize($('set-size').value, true); NomEditor.focus(); });
-  window.addEventListener('resize', () => { if (state.current) applySize(); });
-  // a document without a width (a new one, or one of before): the width of this screen, kept in the document (not for a shared one)
-  function fixWidth(doc) {
-    if (doc.format && doc.format.width > 0) return;
-    const w = pageWidth();
-    doc.format = { ...(doc.format || {}), width: w };
-    if (!state.shared) schedule();
-  }
+  // a new width of the screen (turned, a window): the page fits again; a new height alone (the keyboard) changes nothing
+  window.addEventListener('resize', () => { if (!state.current) return; if ($('field').clientWidth !== fitWidth) measureFit(fitVertical); applySize(); });
 
   // the rhyme table of the document: the QATT input, the QATT readings of the ruby
   for (const [name, label, vi] of VietnameseParser.TABLES) { const o = new Option(label, name); o.setAttribute('data-vi', vi); $('set-decoding').append(o); }
@@ -695,7 +701,7 @@ window.notesApp = { store, ready, flush() } is for the tests.
 
   function applyFormat(doc) {
     const f = formatOf(doc);
-    fixWidth(doc);
+    measureFit(verticalOf(doc));
     setFont(f.font); setFontSize(textSizeOf(doc)); setZoom(100); useDecoding(f.decoding);
   }
 

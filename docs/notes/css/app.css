@@ -102,7 +102,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* the field: the pages of the document on the dark desk of the app */
 .field { flex: 1; min-height: 0; overflow: auto; padding: 1rem .75rem 40vh; }
 #editor { width: max-content; min-width: 0; margin: 0 auto; }
-#editor .ProseMirror { width: calc(var(--page-em, 22) * var(--unit, 32px)); }   /* the fixed width of the pages (app.js), in units (a character of 100%): zooming scales it with the text, the font size of the document does not */
+#editor .ProseMirror { width: var(--page, 1200px); }   /* the page: 1200 px of the document, zoomed to the screen (app.js); zooming scales it with the text, the font size of the document does not */
 #editor .ProseMirror { outline: none; font-family: var(--doc-font), var(--nom), serif; font-size: var(--doc-size, 32px); }
 .ProseMirror .sec { position: relative; margin: 0 0 2rem; padding: .5em 0; border-radius: 4px; background: var(--field-bg, #efe6cf); color: var(--field-ink, #1b1814); text-shadow: var(--field-shadow, none);
   caret-color: var(--field-ink, #1b1814); box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .45); }
@@ -114,13 +114,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* a page of horizontal paragraphs: plain flowing text */
 .ProseMirror .grp.h { line-height: 1.6; }
 .ProseMirror .grp.h h1, .ProseMirror .grp.h h2 { line-height: 1.4; margin-bottom: .3em; }
-/* the vertical page: columns of --cols characters (editor.js sets the height), right to left without end; at least as wide as the screen, the text
+/* the vertical page: 1200 px of the document high (--page), columns right to left without end; at least as wide as the screen, the text
    starts at its right edge and the field scrolls sideways when it is longer */
 /* (the field of a vertical page scrolls from the right: it opens at the start of the text, and a growing text does not move it) */
-.field:has(.ProseMirror.v) { direction: rtl; }
+.field:has(.ProseMirror.v) { direction: rtl; padding-bottom: 1rem; }   /* (the page fits the height: no room below it, the keyboard makes the field smaller) */
 .field #editor { direction: ltr; }
-#editor .ProseMirror.v { width: max-content; min-width: calc(var(--page-em, 22) * var(--unit, 32px)); }
-.ProseMirror .grp.v { writing-mode: vertical-rl; text-orientation: upright; line-height: 1.6; width: max-content; min-width: calc(var(--page-em, 22) * var(--unit, 32px)); }
+#editor .ProseMirror.v { width: max-content; min-width: var(--room, 100%); }
+.ProseMirror .grp.v { writing-mode: vertical-rl; text-orientation: upright; line-height: 1.6; width: max-content; min-width: var(--room, 100%); height: var(--page, 1200px); }
 .ProseMirror .grp.v h1, .ProseMirror .grp.v h2 { margin-left: .3em; }
 /* two-column text: segments set by editor.js (half size, two lines = one line of the main text, whole cells) */
 .ProseMirror .wari { opacity: .8; }

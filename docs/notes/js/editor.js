@@ -1,9 +1,9 @@
 /*
 The editor of Nôm Notes (notes/): the editor of Scrolls as a part that the app (app.js) mounts once and gives every document to (NomEditor below).
 
-A document is doc > section > group > (paragraph | heading)+: one page without end (2026-12-03). The group holds the direction and the
-characters per column of the whole document: horizontal, the text flows down without end; vertical, columns of `cols` characters run right to
-left without end (the field scrolls sideways). A stored document with several pages (or sections) becomes one page with the settings of the
+A document is doc > section > group > (paragraph | heading)+: one page without end (2026-12-03). The group holds the direction of the whole
+document; the page is 1200 px of the document (app.js, css): horizontal its width, the text flows down without end; vertical its height, the
+columns run right to left without end (the field scrolls sideways). `cols` (characters per column) is no longer used. A stored document with several pages (or sections) becomes one page with the settings of the
 first (upgrade, normalizePlugin). Two-column text (warichu) is a mark; the layout lays it out as segments (inline decorations), a vertical page
 gets its height (the length of a column) here. ProseMirror comes from js/prosemirror.js (window.PM, built in the
 private repository), the Telex input and the dictionaries from /chunom/js/ime.js.
@@ -17,7 +17,6 @@ const QATT = 'https://qatt.org';
 
 const T = (en, vi) => (window.Lang ? Lang.t(en, vi) : en);
 const MIN_COLS = 2, MAX_COLS = 40, DEFAULT_COLS = 12;
-const COLS_OPTIONS = [4, 6, 8, 10, 12, 16, 20, 24, 30, 36, 42];
 const clampCols = n => Math.max(MIN_COLS, Math.min(MAX_COLS, Math.round(n) || DEFAULT_COLS));
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 // a text in a tag of its own with its Vietnamese text (translated by Lang of navigation.js)
@@ -453,10 +452,9 @@ class Layout {
             const gap = v ? parseFloat(cs.columnGap) || 0 : 0;
             const pad = { t: parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth), b: parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth),
                 l: parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), r: parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth) };
-            const len = v ? (+sec.dataset.cols || DEFAULT_COLS) * em : sec.offsetWidth - pad.l - pad.r;
+            const len = v ? sec.offsetHeight - pad.t - pad.b : sec.offsetWidth - pad.l - pad.r;   // the length of a column or line (the page, css)
             info.set(sec, { v, gap, len, pad, pitch: len + gap, em });
             sec.style.setProperty('--seg-shift', ((v ? measure.segShift(cs) : measure.segShiftH(cs)) / (em / 2)).toFixed(4) + 'em');   // two-column text on the axis of its line (em of the half size where it is used)
-            if (v) { const h = ((len + pad.t + pad.b) / em).toFixed(4) + 'em'; if (sec.style.height !== h) sec.style.height = h; }   // one column long, the columns go on to the left without end
         }
         const runs = wariRuns(view.state.doc), mks = view.dom.querySelectorAll('i.mk');
         const decos = [], sig = [];
@@ -705,25 +703,11 @@ const UI = {
         // special characters: the button opens or closes the bar of special characters (app.js, event nomsymbols)
         this.bSym = btn(el('span', { className: 'sym-icon', textContent: '「」' }), 'Special characters', 'Ký tự đặc biệt', () => document.dispatchEvent(new CustomEvent('nomsymbols')));
         this.bSym.classList.add('sym-btn');
-        // the settings of the paragraphs are drop-downs; the group label of the list says what the option is
-        const select = (label, labelVi, options, change) => {
-            const sel = el('select', { className: 'form-select form-select-sm' });
-            const g = el('optgroup', { label });
-            g.setAttribute('data-vi-label', labelVi);
-            for (const [value, en, viText] of options) { const o = el('option', { value }); o.textContent = en; if (viText) o.setAttribute('data-vi', viText); g.append(o); }
-            sel.append(g);
-            titled(sel, label, labelVi);
-            sel.addEventListener('change', () => { if (this.view) { change(sel.value); this.view.focus(); } });
-            return sel;
-        };
         // the direction: one button in the title bar that turns the page (the whole document) to the other direction
         this.bDir = btn(icon('fa-grip-lines-vertical'), 'Page direction', 'Hướng trang', () => this.setSettings({ dir: this.dir === 'v' ? 'h' : 'v' }));
         this.bDir.classList.add('dir-btn');
-        this.selCols = select('Characters per column', 'Số chữ mỗi cột', COLS_OPTIONS.map(n => [String(n), String(n)]), v => this.setSettings({ cols: clampCols(+v) }));
-        const colsRow = el('label', { className: 'menu-row' }, vi('Characters per column', 'Số chữ mỗi cột'), this.selCols);
         this.bar.append(this.bH1, this.bH2, this.bWari, this.bRuby, this.bSym);
         parts.dir.append(this.bDir);
-        parts.menu.append(colsRow);
         void sep;
 
         window.addEventListener('resize', () => this.position());
@@ -745,24 +729,13 @@ const UI = {
         on(this.bRuby, inRuby || (!sel.empty && state.doc.rangeHasMark(sel.from, sel.to, ruby)));
         this.bRuby.disabled = !(inRuby || (sel.empty && cellBefore(state, sel.from)) || (!sel.empty && $f.parent === sel.$to.parent && !state.doc.rangeHasMark(sel.from, sel.to, wari) && ANNOTATABLE.test(state.doc.textBetween(sel.from, sel.to))));
         // the settings of the page (the document)
-        const dirs = new Set(), cols = new Set();
-        state.doc.descendants(node => {
-            if (node.type === S.group) { dirs.add(node.attrs.dir); if (node.attrs.dir === 'v') cols.add(node.attrs.cols); return false; }
-            return true;
-        });
-        const one = set => (set.size === 1 ? [...set][0] : null);
-        const dir = one(dirs), c = one(cols);
-        if (c !== null && ![...this.selCols.options].some(o => o.value === String(c))) {   // a value from before that the list does not have
-            const o = el('option', { value: String(c) }); o.textContent = String(c);
-            const at = [...this.selCols.options].find(x => +x.value > c);
-            this.selCols.firstChild.insertBefore(o, at || null);
-        }
+        const dirs = new Set();
+        state.doc.descendants(node => { if (node.type === S.group) { dirs.add(node.attrs.dir); return false; } return true; });
+        const dir = dirs.size === 1 ? [...dirs][0] : null;
         this.dir = dir;
         this.bDir.firstChild.className = 'fa-solid ' + (dir === 'h' ? 'fa-grip-lines' : dir === 'v' ? 'fa-grip-lines-vertical' : 'fa-shuffle');
         titled(this.bDir, dir === 'h' ? 'Horizontal (tap: vertical)' : 'Vertical (tap: horizontal)', dir === 'h' ? 'Ngang (chạm: dọc)' : 'Dọc (chạm: ngang)');
         this.bDir.disabled = !dirs.size || !view.editable;
-        this.selCols.value = c !== null ? String(c) : '';
-        this.selCols.disabled = !cols.size || !view.editable;
         this.position();
 
     },
