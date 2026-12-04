@@ -41,6 +41,8 @@
     .bezel .label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; color: #d9c7a8; font-size: .68rem;
       letter-spacing: .12em; text-transform: uppercase; padding: .35rem .2rem 0; }
     .bezel .label .count { letter-spacing: .04em; text-transform: none; }
+    .bezel .label .ms { opacity: .6; font-variant-numeric: tabular-nums; }
+    .bezel .label .ms:not(:empty)::after { content: "·"; margin: 0 .45em; }
     .led { width: .45rem; height: .45rem; border-radius: 50%; background: #e0603a; box-shadow: 0 0 6px #e0603a; display: inline-block; margin-right: .35rem; }
     .fontrow { display: flex; gap: .3rem; align-items: center; }
     .fontrow select { min-width: 0; flex: 1 1 auto; }
@@ -48,6 +50,13 @@
     .keys .btn, .fontrow .btn { padding: .4rem .5rem; }
     #copy .copied, #copy.done .idle { display: none; }
     #copy.done .copied { display: inline; }
+    /* the candidates and, at their right, the character chosen with a magnifier: its popup of the dictionary (js/detail.js) */
+    .cand-row { display: flex; align-items: stretch; gap: .3rem; min-width: 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
+    .cand-row .cands { flex: 1 1 auto; min-width: 0; border: 0; }
+    .look { flex: 0 0 auto; display: flex; align-items: center; gap: .3rem; margin: .3rem 0 .3rem .5rem; padding: 0 .6rem; }   /* the primary button of the theme */
+    .look[hidden] { display: none; }
+    .look .g { font-family: var(--cand-font, var(--font-cjk)), serif; font-size: 1.5rem; line-height: 1; }
+    .look .bi { font-size: .95rem; }
     .cands { display: flex; gap: .25rem; overflow-x: auto; min-height: 3.6rem; padding: .2rem .1rem;
       border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); scrollbar-width: thin; }
     .cand { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 2.9rem; padding: .2rem .35rem;
@@ -107,10 +116,13 @@
     </div>
     <div class="bezel">
       <div id="screen" class="screen" aria-live="polite"><span id="text"></span></div>
-      <div class="label"><span><span class="led"></span>Chữ Nôm</span><span id="count" class="count"></span></div>
+      <div class="label"><span><span class="led"></span>Chữ Nôm</span><span class="count"><span id="ms" class="ms" title="Time of the last recognition" data-vi-title="Thời gian nhận dạng gần nhất"></span><span id="count"></span></span></div>
     </div>
     <div class="side d-grid gap-2">
-      <div id="cands" class="cands" aria-label="Candidates" data-vi-aria-label="Các chữ gợi ý"></div>
+      <div class="cand-row">
+        <div id="cands" class="cands" aria-label="Candidates" data-vi-aria-label="Các chữ gợi ý"></div>
+        <button id="look" type="button" class="look btn btn-cinnabar" hidden title="Look it up" data-vi-title="Tra chữ"><i class="bi bi-search"></i><span class="g"></span></button>
+      </div>
       <div id="pad-wrap" class="pad-wrap">
         <canvas id="pad" aria-label="Writing pad" data-vi-aria-label="Bảng viết"></canvas>
         <div id="status"></div>

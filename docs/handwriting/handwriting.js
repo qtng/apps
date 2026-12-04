@@ -21,7 +21,7 @@ automatic taking: then only a tap takes a candidate.
   const KEY = 'qattHandwriting1';
 
   const $ = id => document.getElementById(id);
-  const screen = $('screen'), textEl = $('text'), countEl = $('count'), cands = $('cands'), canvas = $('pad'), padWrap = $('pad-wrap');
+  const screen = $('screen'), textEl = $('text'), countEl = $('count'), msEl = $('ms'), cands = $('cands'), canvas = $('pad'), padWrap = $('pad-wrap');
   const fontSelect = $('font'), pauseBtn = $('pause'), status = $('status');
   const t = (en, vi) => (window.Lang && Lang.t) ? Lang.t(en, vi) : en;
 
@@ -132,11 +132,19 @@ automatic taking: then only a tap takes a candidate.
   })();
 
   // ---- recognition: after every stroke; the likeliest POOL weighed, the first CONTEXT put in their context
+  // only the newest strokes are computed: while the worker is busy a new stroke only asks, and is computed when the answer comes
+  let busy = false;
   async function recognize() {
     if (!ready || !strokes.length) return;
     const id = ++asked;
-    const results = await new Promise(ok => { waiting.set(id, ok); worker.postMessage({ id, strokes, limit: POOL }); });
-    if (id !== asked || !strokes.length) return;   // a newer stroke has asked again
+    if (busy) return;
+    busy = true;
+    const sent = performance.now();
+    const results = await new Promise(ok => { waiting.set(id, ok); worker.postMessage({ id, strokes: strokes.slice(), limit: POOL }); });
+    busy = false;
+    if (id !== asked) { if (strokes.length) recognize(); return; }   // written on meanwhile: now the newest
+    if (!strokes.length) return;
+    msEl.textContent = `${Math.round(performance.now() - sent)} ms`;   // how long the recognition took (the worker and the way there and back)
     await Promise.all([freqReady, dictReady]);
     const scored = results.map(([cp, p]) => ({
       cp, ch: String.fromCodePoint(cp),
@@ -169,6 +177,34 @@ automatic taking: then only a tap takes a candidate.
       cands.append(b);
     });
     cands.scrollLeft = 0;
+    showLook();
+  }
+
+  // ---- the character chosen (the preview while writing, else the one taken) with a magnifier: its popup of the dictionary (js/detail.js of
+  // chunom.org, loaded when it is first wanted), with its character and the reading shown (?detail=…&r=… in the address while it is open)
+  const look = $('look');
+  const chosen = () => strokes.length ? pending : (taken && list.find(c => c.ch === taken.ch)) || null;
+  function showLook() {
+    const c = list.length ? chosen() : null;
+    look.hidden = !c;
+    if (c) look.querySelector('.g').textContent = c.ch;
+  }
+  let detailJs = null;
+  const loadDetail = () => detailJs || (detailJs = new Promise((ok, fail) => {
+    if (window.ChunomDetail) { ok(); return; }
+    const sc = document.createElement('script'); sc.src = '/chunom/js/detail.js'; sc.onload = ok; sc.onerror = fail; document.head.append(sc);
+  }).then(() => {
+    ChunomDetail.get().configure({
+      urlFor: (nom, reading) => {   // the address of the open popup: this page with the character and its reading
+        const u = new URL(location.pathname, location.href); u.searchParams.set('detail', nom); if (reading) u.searchParams.set('r', reading); return u;
+      },
+    });
+  }));
+  const openDetail = (ch, reading) => loadDetail().then(() => ChunomDetail.open(ch, null, null, reading || null)).catch(e => console.error(e));
+  look.onclick = () => { const c = chosen(); if (c) openDetail(c.ch, c.reading); };
+  {   // opened by its address (?detail=字&r=…): the popup at once, the address of the page without them under it (Back closes it)
+    const q = new URLSearchParams(location.search), d = q.get('detail');
+    if (d && /^[^\x00-\x7f]+$/.test(d)) { history.replaceState(null, '', location.pathname); openDetail(d, q.get('r')); }
   }
   document.addEventListener('readingschange', showCands);
 
