@@ -1,19 +1,39 @@
 /*
 The recognizer of the handwriting app (a worker, so that drawing stays smooth): a model that reads the strokes in their order. It gets the
 model once ({ model: ArrayBuffer }) and then the strokes ({ id, strokes: [[x, y, x, y, …], …], limit }), and answers
-{ id, results: [[codePoint, p], …] } (the likeliest first), or { ready: classes } when the model is read, or { error }.
+{ id, results: [[codePoint, p], …] (the likeliest first), ms }, or { ready: classes, wasm } when the model is read, or { error }.
+The convolutions and the output layer are computed in WebAssembly with SIMD (seqconv.wasm, as fast as the keyboard or faster); where that cannot
+be loaded, in JavaScript (the same result).
 */
 'use strict';
-let M = null;
+let M = null, W = null;   // the model; the WebAssembly part (null: JavaScript only)
 
-onmessage = e => {
+onmessage = async e => {
   const d = e.data;
   try {
-    if (d.model) { M = read(d.model); postMessage({ ready: M.cps.length }); return; }
+    if (d.model) {
+      M = read(d.model);
+      try { W = await wasmSetup(M); } catch (err) { W = null; }
+      recognize([[0, 0, 10, 10, 20, 5]], 5);   // a first computation, so that the first character is not the slow one
+      postMessage({ ready: M.cps.length, wasm: !!W }); return;
+    }
     if (!M) { postMessage({ id: d.id, results: [] }); return; }
-    postMessage({ id: d.id, results: recognize(d.strokes, d.limit || 30) });
+    const t = performance.now();
+    const results = recognize(d.strokes, d.limit || 30);
+    postMessage({ id: d.id, results, ms: performance.now() - t });
   } catch (err) { postMessage({ id: d.id, error: String(err && err.message || err) }); }
 };
+
+// the weights laid into the memory of seqconv.wasm once, with work arrays for the longest character
+async function wasmSetup(m) {
+  const res = await fetch(new URL('seqconv.wasm', self.location.href));
+  const { instance } = await WebAssembly.instantiate(await res.arrayBuffer(), {});
+  const x = instance.exports, put = arr => { const p = x.alloc(arr.length * 4); new Float32Array(x.memory.buffer, p, arr.length).set(arr); return p; };
+  const layers = m.layers.map(l => ({ w: put(l.w), b: put(l.b) }));
+  const size = m.c * m.len, h = x.alloc(size * 4), a = x.alloc(size * 4), g = x.alloc(size * 4), next = x.alloc(size * 4);
+  const pooled = x.alloc(2 * m.c * 4), out = x.alloc(m.cps.length * 4);
+  return { x, layers, h, a, g, next, pooled, out };
+}
 
 // "QSEQ", u8 version 1, u16 len, u8 feat, u16 channels, u8 blocks, u8 × blocks dilations, u8 kernel, u32 classes, u32 × classes code points;
 // then the layers, each f32 × out scales, i8 × (out × in × kernel) weights, f32 × out biases (little endian)
@@ -44,12 +64,50 @@ function read(buf) {
 function recognize(strokes, limit) {
   const f = features(strokes);
   if (!f) return [];
-  const logits = forward(f.x, f.n);
+  const logits = W ? forwardWasm(f.x, f.n) : forward(f.x, f.n);
   let m = -Infinity; for (const v of logits) if (v > m) m = v;
-  const p = new Float64Array(logits.length); let sum = 0;
-  for (let i = 0; i < p.length; i++) { p[i] = Math.exp(logits[i] - m); sum += p[i]; }
-  const idx = Array.from(p.keys()).sort((a, b) => p[b] - p[a]).slice(0, limit);
-  return idx.map(i => [M.cps[i], p[i] / sum]);
+  let sum = 0;
+  const top = [];   // the [limit] likeliest, kept sorted (no sort of all the classes)
+  for (let i = 0; i < logits.length; i++) {
+    const e = Math.exp(logits[i] - m); sum += e;
+    if (top.length < limit || e > top[top.length - 1][1]) {
+      let j = top.length; while (j > 0 && top[j - 1][1] < e) j--;
+      top.splice(j, 0, [i, e]);
+      if (top.length > limit) top.pop();
+    }
+  }
+  return top.map(([i, e]) => [M.cps[i], e / sum]);
+}
+
+// as forward(), the convolutions and the output layer in WebAssembly
+function forwardWasm(x, n) {
+  const { c, feat, kernel, dil, layers } = M, { x: wx, layers: wl } = W;
+  const mem = wx.memory.buffer, view = (p, len) => new Float32Array(mem, p, len);
+  let hp = W.h, np = W.next;
+  const h = view(hp, c * n), inp = layers[0];
+  for (let o = 0; o < c; o++) for (let t = 0; t < n; t++) {
+    let v = inp.b[o];
+    for (let f = 0; f < feat; f++) v += inp.w[o * feat + f] * x[t * feat + f];
+    h[o * n + t] = v;
+  }
+  const a = view(W.a, c * n), g = view(W.g, c * n);
+  dil.forEach((d, bi) => {
+    const la = wl[1 + 2 * bi], lb = wl[2 + 2 * bi];
+    wx.conv(W.a, la.w, la.b, hp, c, c, kernel, d, n);
+    for (let j = 0; j < c * n; j++) { const v = a[j]; g[j] = 0.5 * v * (1 + erf(v / 1.4142135623730951)); }
+    view(np, c * n).set(view(hp, c * n));
+    wx.pointwise_add(np, lb.w, lb.b, W.g, c, n);
+    [hp, np] = [np, hp];
+  });
+  const hh = view(hp, c * n), pooled = view(W.pooled, 2 * c);
+  for (let o = 0; o < c; o++) {
+    let s = 0, m = -Infinity;
+    for (let t = 0; t < n; t++) { const v = hh[o * n + t]; s += v; if (v > m) m = v; }
+    pooled[o] = s / n; pooled[c + o] = m;
+  }
+  const out = layers[layers.length - 1];
+  wx.linear(W.out, wl[wl.length - 1].w, wl[wl.length - 1].b, W.pooled, out.out, 2 * c);
+  return view(W.out, out.out);
 }
 
 const rint = x => { const r = Math.round(x); return (Math.abs(x % 1) === 0.5 && r % 2 !== 0) ? r - 1 : r; };   // half to even, as Python
@@ -160,4 +218,4 @@ function forward(x, n) {
   return res;
 }
 
-if (typeof module !== 'undefined') module.exports = { read, setModel: m => { M = m; }, recognize };   // the test in Node
+if (typeof module !== 'undefined') module.exports = { read, setModel: m => { M = m; }, recognize, wasmSetup, setWasm: w => { W = w; } };   // the test in Node

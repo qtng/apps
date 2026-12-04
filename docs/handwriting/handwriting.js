@@ -21,7 +21,7 @@ automatic taking: then only a tap takes a candidate.
   const KEY = 'qattHandwriting1';
 
   const $ = id => document.getElementById(id);
-  const screen = $('screen'), textEl = $('text'), countEl = $('count'), cands = $('cands'), canvas = $('pad'), padWrap = $('pad-wrap');
+  const screen = $('screen'), textEl = $('text'), countEl = $('count'), msEl = $('ms'), cands = $('cands'), canvas = $('pad'), padWrap = $('pad-wrap');
   const fontSelect = $('font'), pauseBtn = $('pause'), status = $('status');
   const t = (en, vi) => (window.Lang && Lang.t) ? Lang.t(en, vi) : en;
 
@@ -132,11 +132,19 @@ automatic taking: then only a tap takes a candidate.
   })();
 
   // ---- recognition: after every stroke; the likeliest POOL weighed, the first CONTEXT put in their context
+  // only the newest strokes are computed: while the worker is busy a new stroke only asks, and is computed when the answer comes
+  let busy = false;
   async function recognize() {
     if (!ready || !strokes.length) return;
     const id = ++asked;
-    const results = await new Promise(ok => { waiting.set(id, ok); worker.postMessage({ id, strokes, limit: POOL }); });
-    if (id !== asked || !strokes.length) return;   // a newer stroke has asked again
+    if (busy) return;
+    busy = true;
+    const sent = performance.now();
+    const results = await new Promise(ok => { waiting.set(id, ok); worker.postMessage({ id, strokes: strokes.slice(), limit: POOL }); });
+    busy = false;
+    if (id !== asked) { if (strokes.length) recognize(); return; }   // written on meanwhile: now the newest
+    if (!strokes.length) return;
+    msEl.textContent = `${Math.round(performance.now() - sent)} ms`;   // how long the recognition took (the worker and the way there and back)
     await Promise.all([freqReady, dictReady]);
     const scored = results.map(([cp, p]) => ({
       cp, ch: String.fromCodePoint(cp),

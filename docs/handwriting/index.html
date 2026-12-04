@@ -41,6 +41,8 @@
     .bezel .label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; color: #d9c7a8; font-size: .68rem;
       letter-spacing: .12em; text-transform: uppercase; padding: .35rem .2rem 0; }
     .bezel .label .count { letter-spacing: .04em; text-transform: none; }
+    .bezel .label .ms { opacity: .6; font-variant-numeric: tabular-nums; }
+    .bezel .label .ms:not(:empty)::after { content: "·"; margin: 0 .45em; }
     .led { width: .45rem; height: .45rem; border-radius: 50%; background: #e0603a; box-shadow: 0 0 6px #e0603a; display: inline-block; margin-right: .35rem; }
     .fontrow { display: flex; gap: .3rem; align-items: center; }
     .fontrow select { min-width: 0; flex: 1 1 auto; }
@@ -107,7 +109,7 @@
     </div>
     <div class="bezel">
       <div id="screen" class="screen" aria-live="polite"><span id="text"></span></div>
-      <div class="label"><span><span class="led"></span>Chữ Nôm</span><span id="count" class="count"></span></div>
+      <div class="label"><span><span class="led"></span>Chữ Nôm</span><span class="count"><span id="ms" class="ms" title="Time of the last recognition" data-vi-title="Thời gian nhận dạng gần nhất"></span><span id="count"></span></span></div>
     </div>
     <div class="side d-grid gap-2">
       <div id="cands" class="cands" aria-label="Candidates" data-vi-aria-label="Các chữ gợi ý"></div>
