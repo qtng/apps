@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Handwriting | Chunom.org</title>
+  <meta name="description" content="Write Chữ Nôm by hand on a pad and copy the text.">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="https://qatt.org/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://qatt.org/css/site.css">
+  <link rel="stylesheet" href="https://qatt.org/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <script src="https://qatt.org/js/navigation.js"></script>
+  <script defer src="/apps/handwriting/handwriting.js"></script>
+  <style>
+    :root { --ink: #2b2118; --accent: #a8362a; --paper: #f7efdc; --line: #e4d9c0; --muted: #7b6c58; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    /* the header of the pages of qatt.org and the Chunom site (.hero), as the seal generator; on a phone it gives its room to the pad */
+    .hero {
+      background:
+        radial-gradient(60rem 22rem at 50% -6rem, rgba(168, 54, 42, .10), transparent 70%),
+        linear-gradient(180deg, var(--paper) 0%, #fffdf8 100%);
+      border-bottom: 1px solid #e8dcc0;
+      color: var(--ink);
+    }
+    .hero .lead { max-width: 38rem; color: #4a3d30; }
+    main { margin: 0 auto; padding: 0 .75rem 2rem; }
+    @media (max-width: 991.98px) { .hero { display: none; } main { padding-top: .6rem; } }
+
+    /* one device, as a handheld console: the screen (the text), the keys, the candidates and the pad */
+    .device { max-width: 30rem; margin: 0 auto; padding: .65rem; display: grid; gap: .55rem;
+      border-radius: 1.4rem 1.4rem 2.6rem 1.4rem; background: linear-gradient(180deg, #fffdf8, #f6eedc);
+      border: 1px solid var(--line); box-shadow: 0 .5rem 1.4rem rgba(60, 40, 20, .18), inset 0 1px 0 #fff; color: #2b2118; }
+    .bezel { border-radius: .9rem .9rem 1.6rem .9rem; background: #4a3a2c; padding: .55rem .55rem .4rem; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .35); }
+    .screen { border-radius: .45rem; background: #fbf8f1; height: 6.6rem; overflow-y: auto; padding: .5rem .8rem .3rem; cursor: text;
+      font-family: var(--font-cjk), serif; font-size: 2.25rem; line-height: 1.35; letter-spacing: .04em; word-break: break-all;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); color: #2b2118; user-select: none; -webkit-user-select: none; }
+    .screen .ch { cursor: text; }
+    .pre { color: var(--accent); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .18em; }
+    .caret { display: inline-block; width: 2px; height: 1.1em; background: var(--accent); vertical-align: -.15em; margin: 0 1px; animation: blink 1.1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .bezel .label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; color: #d9c7a8; font-size: .68rem;
+      letter-spacing: .12em; text-transform: uppercase; padding: .35rem .2rem 0; }
+    .bezel .label .count { letter-spacing: .04em; text-transform: none; }
+    .led { width: .45rem; height: .45rem; border-radius: 50%; background: #e0603a; box-shadow: 0 0 6px #e0603a; display: inline-block; margin-right: .35rem; }
+    .fontrow { display: flex; gap: .3rem; align-items: center; }
+    .fontrow select { min-width: 0; flex: 1 1 auto; }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr) 1.6fr; gap: .45rem; }
+    .keys .btn, .fontrow .btn { padding: .4rem .5rem; }
+    #copy .copied, #copy.done .idle { display: none; }
+    #copy.done .copied { display: inline; }
+    .cands { display: flex; gap: .25rem; overflow-x: auto; min-height: 3.6rem; padding: .2rem .1rem;
+      border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); scrollbar-width: thin; }
+    .cand { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 2.9rem; padding: .2rem .35rem;
+      border-radius: .5rem; border: 1px solid transparent; background: transparent; color: #2b2118; }
+    .cand .r { font-size: .72rem; color: var(--muted); line-height: 1.1; margin-bottom: .1rem; white-space: nowrap; }
+    .cand .g { font-family: var(--cand-font, var(--font-cjk)), serif; font-size: 1.7rem; line-height: 1.1; }
+    .cand.first { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+    .cand.first .g { color: var(--accent); }
+    /* the pad: a square with the grid 米字格 (dotted: frame, cross, diagonals) under the canvas of the strokes */
+    .pad-wrap { position: relative; border-radius: .4rem; border: 1px solid var(--line); background-color: #faf7f2;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23c9b994' stroke-width='.35'%3E%3Crect x='2' y='2' width='96' height='96' rx='1'/%3E%3Cg stroke-dasharray='.9 1.6' stroke-linecap='round'%3E%3Cpath d='M50 2V98M2 50H98M2 2L98 98M98 2L2 98'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 100% 100%; }
+    #pad { display: block; width: 100%; aspect-ratio: 1; touch-action: none; cursor: crosshair; --pen: #1f1a14; opacity: 1; }
+    #pad.fading { opacity: 0; transition: opacity var(--fade, 1s) linear; }
+    .pad-wrap.loading #pad { opacity: .35; }
+    #status { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; color: var(--muted); font-size: .85rem; pointer-events: none; padding: 0 1rem; }
+    #pause { position: absolute; right: .55rem; bottom: .55rem; width: 2.1rem; height: 2.1rem; border-radius: 50%; border: 1px solid var(--line);
+      background: #fffdf8; color: var(--muted); display: flex; align-items: center; justify-content: center; box-shadow: 0 .1rem .3rem rgba(60, 40, 20, .15); font-size: 1rem; padding: 0; }
+    #pause.on { color: #fff; background: var(--accent); border-color: var(--accent); }
+    .grille { display: flex; justify-content: center; gap: .35rem; padding-bottom: .1rem; }
+    .grille i { width: 1.6rem; height: .3rem; border-radius: .2rem; background: #e2d5bb; box-shadow: inset 0 1px 1px rgba(0, 0, 0, .15); transform: rotate(-20deg); }
+    /* wide screens: the screen and the keys on the left, the candidates and the pad on the right */
+    @media (min-width: 992px) {
+      main { max-width: 64rem; }
+      .device { max-width: 62rem; grid-template-columns: minmax(0, 1fr) 26rem; grid-template-areas: "bezel side" "keys side" "grille side";
+        align-items: start; border-radius: 2.2rem; padding: 1.2rem; gap: .8rem 1.2rem; }
+      .bezel { grid-area: bezel; } .ctl { grid-area: keys; } .grille { grid-area: grille; align-self: end; } .side { grid-area: side; }
+      .screen { height: 17rem; font-size: 2.6rem; }
+    }
+    @media (max-width: 359.98px) { .keys .word { display: none; } .screen { font-size: 1.9rem; } }
+    @media (max-height: 700px) and (max-width: 991.98px) { .screen { height: 4.4rem; font-size: 1.9rem; } }
+  </style>
+</head>
+<body>
+<header class="hero pt-4 pb-3 mb-3 mb-lg-4">
+  <div class="container text-center">
+    <div class="han mb-1">寫字</div>
+    <h1 class="mb-2" data-vi="Viết tay">Handwriting</h1>
+    <p class="lead mx-auto mb-0" data-vi="Viết chữ Nôm bằng tay và sao chép văn bản.">Write Chữ Nôm by hand and copy the text.</p>
+  </div>
+</header>
+<main>
+  <div class="device">
+    <div class="bezel">
+      <div id="screen" class="screen" aria-live="polite"><span id="text"></span></div>
+      <div class="label"><span><span class="led"></span>Chữ Nôm</span><span id="count" class="count"></span></div>
+    </div>
+    <div class="ctl d-grid gap-2">
+      <div class="fontrow">
+        <button id="font-prev" type="button" class="btn btn-quiet" title="Previous font" data-vi-title="Phông trước"><i class="bi bi-chevron-left"></i></button>
+        <select id="font" class="form-select form-select-sm" aria-label="Font" data-vi-aria-label="Phông chữ"></select>
+        <button id="font-next" type="button" class="btn btn-quiet" title="Next font" data-vi-title="Phông sau"><i class="bi bi-chevron-right"></i></button>
+      </div>
+      <div class="keys">
+        <button id="left" type="button" class="btn btn-quiet" title="Left" data-vi-title="Sang trái"><i class="bi bi-arrow-left"></i></button>
+        <button id="right" type="button" class="btn btn-quiet" title="Right" data-vi-title="Sang phải"><i class="bi bi-arrow-right"></i></button>
+        <button id="back" type="button" class="btn btn-quiet" title="Backspace" data-vi-title="Xoá lùi"><i class="bi bi-backspace"></i></button>
+        <button id="clear" type="button" class="btn btn-quiet" title="Clear all" data-vi-title="Xoá hết"><i class="bi bi-trash3"></i></button>
+        <button id="copy" type="button" class="btn btn-cinnabar"><span class="idle"><i class="bi bi-copy"></i> <span class="word" data-vi="Sao chép">Copy</span></span><span class="copied"><i class="bi bi-check-lg"></i> <span class="word" data-vi="Đã chép">Copied</span></span></button>
+      </div>
+    </div>
+    <div class="side d-grid gap-2">
+      <div id="cands" class="cands" aria-label="Candidates" data-vi-aria-label="Các chữ gợi ý"></div>
+      <div id="pad-wrap" class="pad-wrap">
+        <canvas id="pad" aria-label="Writing pad" data-vi-aria-label="Bảng viết"></canvas>
+        <div id="status"></div>
+        <button id="pause" type="button"><i class="bi bi-pause-fill"></i></button>
+      </div>
+    </div>
+    <div class="grille" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  </div>
+</main>
+</body>
+</html>
