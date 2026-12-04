@@ -44,10 +44,15 @@
     .bezel .label .ms { opacity: .6; font-variant-numeric: tabular-nums; }
     .bezel .label .ms:not(:empty)::after { content: "·"; margin: 0 .45em; }
     .led { width: .45rem; height: .45rem; border-radius: 50%; background: #e0603a; box-shadow: 0 0 6px #e0603a; display: inline-block; margin-right: .35rem; }
-    .fontrow { display: flex; gap: .3rem; align-items: center; }
+    .fontrow { display: flex; gap: .45rem; align-items: center; }
     .fontrow select { min-width: 0; flex: 1 1 auto; }
-    .keys { display: grid; grid-template-columns: repeat(4, 1fr) 1.6fr; gap: .45rem; }
-    .keys .btn, .fontrow .btn { padding: .4rem .5rem; }
+    .fontrow .btn { padding: .35rem .6rem; }
+    /* the small keys on the pad, at its top (the strokes are drawn under them; a touch on a key is no stroke) */
+    .pad-keys { position: absolute; left: .5rem; right: .5rem; top: .5rem; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+    .pad-keys .grp { display: flex; gap: .3rem; }
+    .pad-keys .btn { pointer-events: auto; padding: .15rem .45rem; font-size: .85rem; line-height: 1.2; }
+    .pad-keys .space { padding: .15rem 1.1rem; }
+    .pad-keys .space .bar { display: inline-block; width: 1.6rem; height: .45rem; border: 2px solid currentColor; border-top: 0; vertical-align: middle; }
     #copy .copied, #copy.done .idle { display: none; }
     #copy.done .copied { display: inline; }
     /* the candidates and, at their right, the character chosen with a magnifier: its popup of the dictionary (js/detail.js) */
@@ -86,7 +91,7 @@
       .bezel { grid-area: bezel; } .ctl { grid-area: keys; } .grille { grid-area: grille; align-self: end; } .side { grid-area: side; }
       .screen { height: 17rem; font-size: 2.6rem; }
     }
-    @media (max-width: 359.98px) { .keys .word { display: none; } .screen { font-size: 1.9rem; } }
+    @media (max-width: 359.98px) { .fontrow .word { display: none; } .screen { font-size: 1.9rem; } }
     @media (max-height: 700px) and (max-width: 991.98px) { .screen { height: 4.4rem; font-size: 1.9rem; } }
   </style>
 </head>
@@ -100,19 +105,10 @@
 </header>
 <main>
   <div class="device">
-    <div class="ctl d-grid gap-2">
-      <div class="fontrow">
-        <button id="font-prev" type="button" class="btn btn-quiet" title="Previous font" data-vi-title="Phông trước"><i class="bi bi-chevron-left"></i></button>
-        <select id="font" class="form-select form-select-sm" aria-label="Font" data-vi-aria-label="Phông chữ"></select>
-        <button id="font-next" type="button" class="btn btn-quiet" title="Next font" data-vi-title="Phông sau"><i class="bi bi-chevron-right"></i></button>
-      </div>
-      <div class="keys">
-        <button id="left" type="button" class="btn btn-quiet" title="Left" data-vi-title="Sang trái"><i class="bi bi-arrow-left"></i></button>
-        <button id="right" type="button" class="btn btn-quiet" title="Right" data-vi-title="Sang phải"><i class="bi bi-arrow-right"></i></button>
-        <button id="back" type="button" class="btn btn-quiet" title="Backspace" data-vi-title="Xoá lùi"><i class="bi bi-backspace"></i></button>
-        <button id="clear" type="button" class="btn btn-quiet" title="Clear all" data-vi-title="Xoá hết"><i class="bi bi-trash3"></i></button>
-        <button id="copy" type="button" class="btn btn-cinnabar"><span class="idle"><i class="bi bi-copy"></i> <span class="word" data-vi="Sao chép">Copy</span></span><span class="copied"><i class="bi bi-check-lg"></i> <span class="word" data-vi="Đã chép">Copied</span></span></button>
-      </div>
+    <div class="ctl fontrow">
+      <select id="font" class="form-select form-select-sm" aria-label="Font" data-vi-aria-label="Phông chữ"></select>
+      <button id="clear" type="button" class="btn btn-quiet" title="Clear all" data-vi-title="Xoá hết"><i class="bi bi-trash3"></i></button>
+      <button id="copy" type="button" class="btn btn-cinnabar"><span class="idle"><i class="bi bi-copy"></i> <span class="word" data-vi="Sao chép">Copy</span></span><span class="copied"><i class="bi bi-check-lg"></i> <span class="word" data-vi="Đã chép">Copied</span></span></button>
     </div>
     <div class="bezel">
       <div id="screen" class="screen" aria-live="polite"><span id="text"></span></div>
@@ -126,6 +122,15 @@
       <div id="pad-wrap" class="pad-wrap">
         <canvas id="pad" aria-label="Writing pad" data-vi-aria-label="Bảng viết"></canvas>
         <div id="status"></div>
+        <!-- small keys on the pad, at its top: ← → on the left, the space (an ideographic space) in the middle, Backspace on the right -->
+        <div class="pad-keys">
+          <span class="grp">
+            <button id="left" type="button" class="btn btn-quiet" title="Left" data-vi-title="Sang trái"><i class="bi bi-arrow-left"></i></button>
+            <button id="right" type="button" class="btn btn-quiet" title="Right" data-vi-title="Sang phải"><i class="bi bi-arrow-right"></i></button>
+          </span>
+          <button id="space" type="button" class="btn btn-quiet space" title="Space" data-vi-title="Dấu cách"><span class="bar"></span></button>
+          <button id="back" type="button" class="btn btn-quiet" title="Backspace" data-vi-title="Xoá lùi"><i class="bi bi-backspace"></i></button>
+        </div>
         <button id="pause" type="button"><i class="bi bi-pause-fill"></i></button>
       </div>
     </div>
