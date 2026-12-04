@@ -138,12 +138,15 @@ automatic taking: then only a tap takes a candidate.
     if (busy) return;
     busy = true;
     const sent = performance.now();
-    const results = await new Promise(ok => { waiting.set(id, ok); worker.postMessage({ id, strokes: strokes.slice(), limit: POOL }); });
+    let results = await new Promise(ok => { waiting.set(id, ok); worker.postMessage({ id, strokes: strokes.slice(), limit: POOL }); });
     busy = false;
     if (id !== asked) { if (strokes.length) recognize(); return; }   // written on meanwhile: now the newest
     if (!strokes.length) return;
     msEl.textContent = `${Math.round(performance.now() - sent)} ms`;   // how long the recognition took (the worker and the way there and back)
     await Promise.all([freqReady, dictReady]);
+    // 爫 is the radical; the character làm is 𫜵 (U+2B735) since Unicode 13: offered right before it
+    if (results.some(r => r[0] === 0x722B) && !results.some(r => r[0] === 0x2B735))
+      results = results.flatMap(r => r[0] === 0x722B ? [[0x2B735, r[1]], r] : [r]);
     const scored = results.map(([cp, p]) => ({
       cp, ch: String.fromCodePoint(cp),
       s: Math.log(Math.max(p, 1e-30)) + FREQ_WEIGHT * Math.log((freq.get(cp) || 0) + FREQ_ALPHA + USE_COUNTS * (state.use[cp] || 0)) - (parts.has(cp) ? PART_PENALTY : 0),
