@@ -8,7 +8,7 @@ the next start uses the new files). Keep PRECACHE equal to what index.html loads
   - the dictionaries of ime.js: cached when first loaded and at install
   - the account (supabase.co) is never cached
 */
-const CACHE = 'nom-notes-v127';
+const CACHE = 'nom-notes-v128';
 const HERE = new URL('./', self.location).href;
 const at = p => new URL(p, HERE).href;
 const CDN = 'https://cdn.qatt.org/fonts/';
@@ -16,7 +16,7 @@ const QATT = 'https://qatt.org/';
 const FA = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/';
 const PRECACHE = [
   './', 'css/app.css', 'js/lang.js', 'js/styles.js', 'js/core.js', 'js/db.js', 'js/sync.js', 'js/input.js', 'js/editor.js', 'js/app.js',
-  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', '../js/prosemirror.js', '../css/prosemirror.css',
+  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'js/prosemirror.js', 'css/prosemirror.css',
 ].map(at).concat([
   QATT + 'js/parser.js', QATT + 'js/qatt-text.js', QATT + 'js/pa-text.js', QATT + 'js/fonts.js', QATT + 'vendor/supabase/supabase.min.js', QATT + 'js/supabase.js', QATT + 'js/login.js',
   FA + 'css/all.min.css', FA + 'webfonts/fa-solid-900.woff2',
