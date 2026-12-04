@@ -48,7 +48,7 @@
     /* the candidates and, at their right, the character chosen with a magnifier: its popup of the dictionary (js/detail.js) */
     .cand-row { display: flex; align-items: stretch; gap: .3rem; min-width: 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
     .cand-row .cands { flex: 1 1 auto; min-width: 0; border: 0; }
-    .look { flex: 0 0 auto; display: flex; align-items: center; gap: .3rem; margin: .3rem 0 .3rem .5rem; padding: 0 .6rem; }   /* the primary button of the theme */
+    #look.look { flex: 0 0 auto; align-self: center; margin-left: .5rem; padding: .15rem .55rem; font-size: .85rem; line-height: 1.2; }   /* as the keys on the pad (btn-quiet), smaller than the theme's 1.05rem */
     .look[hidden] { display: none; }
     .cands { display: flex; gap: .25rem; overflow-x: auto; min-height: 3.6rem; padding: .2rem .1rem;
       border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); scrollbar-width: thin; }
@@ -98,7 +98,7 @@
     <div class="side d-grid gap-2">
       <div class="cand-row">
         <div id="cands" class="cands" aria-label="Candidates" data-vi-aria-label="Các chữ gợi ý"></div>
-        <button id="look" type="button" class="look btn btn-cinnabar" hidden title="Look it up" data-vi-title="Tra chữ"><span data-vi="Tra">Search</span></button>
+        <button id="look" type="button" class="look btn btn-quiet" hidden title="Look it up" data-vi-title="Tra chữ"><span data-vi="Tra">Search</span></button>
       </div>
       <div id="pad-wrap" class="pad-wrap">
         <canvas id="pad" aria-label="Writing pad" data-vi-aria-label="Bảng viết"></canvas>
