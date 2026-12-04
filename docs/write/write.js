@@ -1,7 +1,7 @@
 /*
 Handwriting (chunom.org/apps/write/): Chữ Nôm written by hand in a pad, the text copied. The recognizer is a model that reads the strokes in
-their order (ink-worker.js, in a worker); its file is a sealed file of chunom.org (js/sealed.js of qatt.org opens it). Its candidates are weighed
-with how often a character is in the texts (ink-freq.txt) and how often it was taken here, and put in their context (a character that makes a
+their order (recognizer.js, in a worker); its file is a sealed file of chunom.org (js/sealed.js of qatt.org opens it). Its candidates are weighed
+with how often a character is in the texts (char-frequency.txt) and how often it was taken here, and put in their context (a character that makes a
 word of the dictionary of js/ime.js with the characters before the cursor comes first).
 
 While writing, the first candidate stands at the cursor (a preview); 2 s after the last stroke it is taken (the strokes fade out in the last
@@ -12,8 +12,8 @@ automatic taking: then only a tap takes a candidate.
 (() => {
   const sealed = window.Sealed ? Sealed.claim() : null;   // at the top level, while the page loads
 
-  const MODEL = '/chunom/js/ink-seq-c.bin.sealed';
-  const FREQ = '/apps/write/ink-freq.txt';
+  const MODEL = '/chunom/js/handwriting-model.sealed';
+  const FREQ = '/apps/write/char-frequency.txt';
   const DICT = '/chunom/js/ime_dict.json';
   const TAKE_MS = 2000, FADE_MS = 1000;            // taken 2 s after the last stroke, the strokes fade out in the last second
   const POOL = 200, SHOWN = 20, CONTEXT = 10;      // candidates weighed, shown, put in their context
@@ -108,7 +108,7 @@ automatic taking: then only a tap takes a candidate.
   }).catch(() => {});
 
   // ---- the model: the sealed file, opened here, computed in a worker
-  const worker = new Worker('/apps/write/ink-worker.js');
+  const worker = new Worker('/apps/write/recognizer.js');
   let ready = false, asked = 0, answered = 0;
   const waiting = new Map();
   worker.onmessage = e => {
