@@ -1,24 +1,22 @@
 /*
 The editor of Nôm Notes (notes/): the editor of Scrolls as a part that the app (app.js) mounts once and gives every document to (NomEditor below).
 
-A document is doc > section+ > group+ > (paragraph | heading)+. A section is a box (kind 'text'; later pictures or tables). A group is what the
-user sees as a page: paragraphs in a row with the same direction (horizontal: flowing text; vertical: columns of `cols` characters, right to
-left, continued in bands below), with a dotted line between pages. Without a selection the drop-downs set the page with the caret; with a
-selection the paragraphs it touches (their page is split around them). Neighbouring pages with the same settings are joined (normalizePlugin)
-unless the second one starts with a page break (brk, Ctrl+Enter). Two-column text (warichu) is a mark; the layout lays it out as segments
-(inline decorations), the bands of vertical groups get their height here. ProseMirror comes from js/prosemirror.js (window.PM, built in the
+A document is doc > section > group > (paragraph | heading)+: one page without end (2026-12-03). The group holds the direction of the whole
+document; the page is 1200 px of the document (app.js, css): horizontal its width, the text flows down without end; vertical its height, the
+columns run right to left without end (the field scrolls sideways). `cols` (characters per column) is no longer used. A stored document with several pages (or sections) becomes one page with the settings of the
+first (upgrade, normalizePlugin). Two-column text (warichu) is a mark; the layout lays it out as segments (inline decorations), a vertical page
+gets its height (the length of a column) here. ProseMirror comes from js/prosemirror.js (window.PM, built in the
 private repository), the Telex input and the dictionaries from /chunom/js/ime.js.
 */
 
 (() => {
 'use strict';
 const { Schema, EditorState, EditorView, Plugin, PluginKey, TextSelection, Decoration, DecorationSet, keymap, history, undo, redo,
-        baseKeymap, toggleMark, setBlockType, dropCursor, Fragment, Slice, joinBackward, joinForward } = PM;
+        baseKeymap, toggleMark, setBlockType, dropCursor, Fragment, Slice } = PM;
 const QATT = 'https://qatt.org';
 
 const T = (en, vi) => (window.Lang ? Lang.t(en, vi) : en);
 const MIN_COLS = 2, MAX_COLS = 40, DEFAULT_COLS = 12;
-const COLS_OPTIONS = [4, 6, 8, 10, 12, 16, 20, 24, 30, 36, 42];
 const clampCols = n => Math.max(MIN_COLS, Math.min(MAX_COLS, Math.round(n) || DEFAULT_COLS));
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 // a text in a tag of its own with its Vietnamese text (translated by Lang of navigation.js)
@@ -39,10 +37,9 @@ const schema = new Schema({
             parseDOM: [{ tag: 'section.sec' }],
             toDOM: n => ['section', { class: 'sec shadow p-3', 'data-kind': n.attrs.kind }, 0],
         },
-        // a page: paragraphs in a row with the same direction and characters per column (kept by the editor, see above)
+        // the page: the direction and the characters per column of the document (one group, see above; brk is from the time of several pages)
         group: {
             content: 'block+',
-            // brk: the page starts with a page break (it is not joined with the page before when the settings are the same)
             attrs: { dir: { default: 'v' }, cols: { default: DEFAULT_COLS }, brk: { default: false } },
             parseDOM: [{ tag: 'div.grp', getAttrs: d => ({ dir: d.dataset.dir === 'h' ? 'h' : 'v', cols: clampCols(+d.dataset.cols), brk: d.dataset.brk === '1' }) }],
             toDOM: n => ['div', { class: 'grp ' + n.attrs.dir, 'data-dir': n.attrs.dir, 'data-cols': n.attrs.cols, 'data-brk': n.attrs.brk ? '1' : '0', style: `--cols: ${n.attrs.cols}` }, 0],
@@ -76,22 +73,30 @@ const schema = new Schema({
 });
 const S = schema.nodes;
 const emptyDoc = (dir = 'v') => S.doc.create(null, S.section.create(null, S.group.create({ dir, cols: DEFAULT_COLS }, S.paragraph.create())));
-// two groups with these settings are one (horizontal text has no characters per column)
-const sameSettings = (a, b) => a.dir === b.dir && (a.dir === 'h' || a.cols === b.cols);
 // the group of a position (null outside the text)
 const groupOf = $pos => { for (let d = $pos.depth; d > 0; d--) if ($pos.node(d).type === S.group) return { node: $pos.node(d), pos: $pos.before(d), depth: d }; return null; };
 
 // a stored scroll of the first version (doc > section{dir, cols} > blocks) becomes one section with a page for each of its sections
+// (then several pages, see onePage)
 function upgrade(json) {
     const secs = (json && json.content) || [];
-    if (!secs.length || !secs[0].content || !secs[0].content.length || secs[0].content[0].type === 'group') return json;
+    if (!secs.length || !secs[0].content || !secs[0].content.length || secs[0].content[0].type === 'group') return onePage(json);
     const groups = [];
     for (const sec of secs) {
-        // every old section becomes a page of its own (a page break where the settings are the same)
-        const a = sec.attrs || {}, attrs = { dir: a.dir === 'h' ? 'h' : 'v', cols: clampCols(+a.cols), brk: groups.length > 0 };
+        const a = sec.attrs || {}, attrs = { dir: a.dir === 'h' ? 'h' : 'v', cols: clampCols(+a.cols), brk: false };
         groups.push({ type: 'group', attrs, content: [...(sec.content || [])] });
     }
-    return { type: 'doc', content: [{ type: 'section', attrs: { kind: 'text' }, content: groups }] };
+    return onePage({ type: 'doc', content: [{ type: 'section', attrs: { kind: 'text' }, content: groups }] });
+}
+// a document of several pages or sections becomes one page with the settings of the first page
+function onePage(json) {
+    const secs = (json && json.content) || [];
+    const groups = secs.flatMap(sec => (sec && sec.type === 'section' && sec.content) || []).filter(g => g && g.type === 'group');
+    if (secs.length === 1 && groups.length === 1) return json;
+    if (!groups.length) return json;
+    const blocks = groups.flatMap(g => g.content || []);
+    const group = { type: 'group', attrs: { ...(groups[0].attrs || {}), brk: false }, content: blocks.length ? blocks : [{ type: 'paragraph' }] };
+    return { ...json, content: [{ type: 'section', attrs: (secs[0] && secs[0].attrs) || { kind: 'text' }, content: [group] }] };
 }
 
 // a group keeps its element when its text changes; the height that the layout sets is not a change of the document
@@ -115,110 +120,32 @@ class GroupView {
 }
 
 // ---------------------------------------------------------------- commands
-// The settings (dir, cols) of a page or of paragraphs. Without a selection: the page with the caret (it may join a neighbour with the same
-// settings). With a selection (or paragraphs: true): the paragraphs it touches, as in a word processor; their page is split around them.
-function setSettings(change, { paragraphs = null } = {}) {
+// The settings (dir, cols) of the document: of its page (every group, there is only one)
+function setSettings(change) {
     return (state, dispatch) => {
-        const { from, to, empty } = state.selection, touched = [];
-        const whole = paragraphs === null ? empty : !paragraphs;
-        state.doc.nodesBetween(from, to, (node, pos, parent, index) => {
-            if (node.type === S.group) { touched.push({ pos, node, first: -1, last: -1 }); return true; }
-            if (node.isTextblock) { const g = touched[touched.length - 1]; if (g && parent === g.node) { if (g.first < 0) g.first = index; g.last = index; } return false; }
-            return true;
-        });
         const tr = state.tr;
-        for (let k = touched.length - 1; k >= 0; k--) {   // from the end: the positions before stay
-            const g = touched[k], a = g.node.attrs;
-            if (g.first < 0) continue;
-            const attrs = { ...a, ...change };
-            if (attrs.dir === a.dir && attrs.cols === a.cols && attrs.brk === a.brk) continue;
-            if (whole) { tr.setNodeMarkup(g.pos, null, attrs); continue; }
-            let start = g.pos + 1;
-            for (let i = 0; i < g.first; i++) start += g.node.child(i).nodeSize;
-            let end = start;
-            for (let i = g.first; i <= g.last; i++) end += g.node.child(i).nodeSize;
-            // the parts split off continue the page: no page break
-            if (g.last < g.node.childCount - 1) tr.split(end, 1, [{ type: S.group, attrs: { ...a, brk: false } }]);
-            let at = g.pos, own = attrs;
-            if (g.first > 0) { tr.split(start, 1, [{ type: S.group, attrs: { ...a, brk: false } }]); at = start + 1; own = { ...attrs, brk: change.brk ?? false }; }
-            tr.setNodeMarkup(at, null, own);
-        }
+        state.doc.descendants((node, pos) => {
+            if (node.type !== S.group) return true;
+            const attrs = { ...node.attrs, ...change, brk: false };
+            if (attrs.dir !== node.attrs.dir || attrs.cols !== node.attrs.cols) tr.setNodeMarkup(pos, null, attrs);
+            return false;
+        });
         if (!tr.docChanged) return false;
         if (dispatch) dispatch(tr.scrollIntoView());
         return true;
     };
 }
 
-// Ctrl+Enter: a new page from the caret on (the paragraph is split there; at its start the page begins before it), same settings
-function pageBreak(state, dispatch) {
-    if (!groupOf(state.selection.$from)) return false;
-    if (!dispatch) return true;
-    const tr = state.tr;
-    if (!state.selection.empty) tr.deleteSelection();
-    if (tr.selection.$from.parentOffset > 0) tr.split(tr.selection.from);
-    const $p = tr.selection.$from, g = groupOf($p);
-    if ($p.index(g.depth) > 0) tr.split($p.before($p.depth), 1, [{ type: S.group, attrs: { ...g.node.attrs, brk: true } }]);
-    else if ($p.index(g.depth - 1) > 0 && !g.node.attrs.brk) tr.setNodeMarkup(g.pos, null, { ...g.node.attrs, brk: true });
-    else return false;
-    dispatch(tr.scrollIntoView());
-    return true;
-}
-
-// Backspace at the start of the first paragraph of a group: the paragraph first takes the settings of the one before (it joins it),
-// so that only it changes, not the rest of its group. Delete at the end of the last paragraph of a group: the same with the next one.
-function joinGroupBackward(state, dispatch, view) {
-    const { $cursor } = state.selection;
-    if (!$cursor || $cursor.parentOffset > 0) return false;
-    const g = groupOf($cursor);
-    if (!g || $cursor.index(g.depth) !== 0 || $cursor.index(g.depth - 1) === 0) return false;
-    const prev = $cursor.node(g.depth - 1).child($cursor.index(g.depth - 1) - 1);
-    if (!dispatch) return true;
-    // a page break between pages with the same settings: Backspace takes the break away (the paragraphs stay)
-    if (g.node.attrs.brk && sameSettings(prev.attrs, g.node.attrs)) { dispatch(state.tr.setNodeMarkup(g.pos, null, { ...g.node.attrs, brk: false })); return true; }
-    setSettings({ dir: prev.attrs.dir, cols: prev.attrs.cols, brk: false }, { paragraphs: true })(state, dispatch);
-    if (view) joinBackward(view.state, view.dispatch);
-    return true;
-}
-function joinGroupForward(state, dispatch, view) {
-    const { $cursor } = state.selection;
-    if (!$cursor || $cursor.parentOffset < $cursor.parent.content.size) return false;
-    const g = groupOf($cursor);
-    if (!g) return false;
-    const box = $cursor.node(g.depth - 1), gi = $cursor.index(g.depth - 1);
-    if ($cursor.index(g.depth) !== g.node.childCount - 1 || gi === box.childCount - 1) return false;
-    if (!dispatch) return true;
-    const next = box.child(gi + 1), nextPos = g.pos + g.node.nodeSize;
-    if (next.attrs.brk && sameSettings(next.attrs, g.node.attrs)) { dispatch(state.tr.setNodeMarkup(nextPos, null, { ...next.attrs, brk: false })); return true; }
-    const nextStart = nextPos + 2;   // in the first paragraph of the next group
-    const tr = state.tr.setSelection(TextSelection.create(state.doc, nextStart));
-    const moved = state.apply(tr);
-    setSettings({ dir: g.node.attrs.dir, cols: g.node.attrs.cols, brk: false }, { paragraphs: true })(moved, t => {
-        // the settings on the next paragraph, the caret back where it was
-        for (const step of t.steps) tr.step(step);
-        tr.setSelection(TextSelection.create(tr.doc, $cursor.pos));
-        dispatch(tr);
-    });
-    if (view) joinForward(view.state, view.dispatch);
-    return true;
-}
-
-// pages next to each other with the same settings become one (after every change), unless the second one starts with a page break
+// one page: sections and groups next to each other (pasted, say) become one (after every change); the settings of the first win
 const normalizePlugin = new Plugin({
     appendTransaction(trs, old, state) {
         if (!trs.some(t => t.docChanged)) return null;
-        const joins = [];
-        state.doc.forEach((sec, secPos) => {
-            if (sec.type !== S.section) return;
-            let pos = secPos + 1, prev = null;
-            sec.forEach(child => {
-                if (prev && prev.type === S.group && child.type === S.group && !child.attrs.brk && sameSettings(prev.attrs, child.attrs)) joins.push(pos);
-                prev = child;
-                pos += child.nodeSize;
-            });
-        });
-        if (!joins.length) return null;
+        if (state.doc.childCount === 1 && state.doc.firstChild.childCount === 1) return null;
         const tr = state.tr;
-        for (let i = joins.length - 1; i >= 0; i--) tr.join(joins[i]);
+        // the sections first (from the end: the positions before stay), then the groups of the one section
+        for (let i = tr.doc.childCount - 1; i > 0; i--) { let pos = 0; for (let k = 0; k < i; k++) pos += tr.doc.child(k).nodeSize; tr.join(pos); }
+        const sec = tr.doc.firstChild;
+        for (let i = sec.childCount - 1; i > 0; i--) { let pos = 1; for (let k = 0; k < i; k++) pos += sec.child(k).nodeSize; tr.join(pos); }
         return tr;
     },
 });
@@ -525,10 +452,9 @@ class Layout {
             const gap = v ? parseFloat(cs.columnGap) || 0 : 0;
             const pad = { t: parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth), b: parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth),
                 l: parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), r: parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth) };
-            const len = v ? (+sec.dataset.cols || DEFAULT_COLS) * em : sec.offsetWidth - pad.l - pad.r;
+            const len = v ? sec.offsetHeight - pad.t - pad.b : sec.offsetWidth - pad.l - pad.r;   // the length of a column or line (the page, css)
             info.set(sec, { v, gap, len, pad, pitch: len + gap, em });
             sec.style.setProperty('--seg-shift', ((v ? measure.segShift(cs) : measure.segShiftH(cs)) / (em / 2)).toFixed(4) + 'em');   // two-column text on the axis of its line (em of the half size where it is used)
-            if (v) sec.style.height = ((200 * (len + gap) + pad.t + pad.b) / em).toFixed(4) + 'em';   // generous first, cut to whole bands below
         }
         const runs = wariRuns(view.state.doc), mks = view.dom.querySelectorAll('i.mk');
         const decos = [], sig = [];
@@ -555,17 +481,6 @@ class Layout {
             this.passes++;
             view.dispatch(view.state.tr.setMeta(layoutKey, DecorationSet.create(view.state.doc, decos)).setMeta('addToHistory', false));
             return;   // the update schedules the next pass: a run moves when the runs before it have changed
-        }
-        // the bands: cut every vertical group to the bands that hold text
-        for (const sec of sections) {
-            const inf = info.get(sec);
-            if (!inf.v) continue;
-            const top = sec.getBoundingClientRect().top + inf.pad.t, range = document.createRange();
-            range.selectNodeContents(sec);
-            let bottom = top;
-            for (const rc of range.getClientRects()) if (rc.width || rc.height) bottom = Math.max(bottom, rc.bottom);
-            const bands = Math.max(1, Math.floor((bottom - top - 1) / inf.pitch) + 1);
-            sec.style.height = ((bands * inf.pitch - inf.gap + inf.pad.t + inf.pad.b) / inf.em).toFixed(4) + 'em';
         }
         // ruby: a reading of single cells (Chữ Nôm, PA, QATT) is set over its base, each cell 0.54 of the base (smaller only from three cells a
         // character). When they fit, each sits in the middle of its share; when not, the cells of one ruby move together (they overlap) and the
@@ -764,7 +679,7 @@ function cellBefore(state, pos) {
 // ---------------------------------------------------------------- the toolbar (the format bar of the app)
 const UI = {
     view: null,
-    // parts: format (the format bar: headings, two-column text, ruby), dir (the direction, in the format bar), menu (characters per column), newPage (the format bar, next to the direction)
+    // parts: format (the format bar: headings, two-column text, ruby), dir (the direction, in the format bar), menu (characters per column)
     init(parts) {
         this.bar = parts.format;
         const btn = (content, en, viText, run) => {
@@ -788,27 +703,11 @@ const UI = {
         // special characters: the button opens or closes the bar of special characters (app.js, event nomsymbols)
         this.bSym = btn(el('span', { className: 'sym-icon', textContent: '「」' }), 'Special characters', 'Ký tự đặc biệt', () => document.dispatchEvent(new CustomEvent('nomsymbols')));
         this.bSym.classList.add('sym-btn');
-        // the settings of the paragraphs are drop-downs; the group label of the list says what the option is
-        const select = (label, labelVi, options, change) => {
-            const sel = el('select', { className: 'form-select form-select-sm' });
-            const g = el('optgroup', { label });
-            g.setAttribute('data-vi-label', labelVi);
-            for (const [value, en, viText] of options) { const o = el('option', { value }); o.textContent = en; if (viText) o.setAttribute('data-vi', viText); g.append(o); }
-            sel.append(g);
-            titled(sel, label, labelVi);
-            sel.addEventListener('change', () => { if (this.view) { change(sel.value); this.view.focus(); } });
-            return sel;
-        };
-        // the direction: one button in the title bar that turns the page (or the paragraphs of the selection) to the other direction
+        // the direction: one button in the title bar that turns the page (the whole document) to the other direction
         this.bDir = btn(icon('fa-grip-lines-vertical'), 'Page direction', 'Hướng trang', () => this.setSettings({ dir: this.dir === 'v' ? 'h' : 'v' }));
         this.bDir.classList.add('dir-btn');
-        this.selCols = select('Characters per column', 'Số chữ mỗi cột', COLS_OPTIONS.map(n => [String(n), String(n)]), v => this.setSettings({ cols: clampCols(+v) }));
-        const colsRow = el('label', { className: 'menu-row' }, vi('Characters per column', 'Số chữ mỗi cột'), this.selCols);
-        this.bPage = btn(icon('fa-file-circle-plus'), 'New page (Ctrl+Enter)', 'Trang mới (Ctrl+Enter)', cmd(pageBreak));
         this.bar.append(this.bH1, this.bH2, this.bWari, this.bRuby, this.bSym);
         parts.dir.append(this.bDir);
-        parts.menu.append(colsRow);
-        (parts.newPage || parts.menu).append(this.bPage);
         void sep;
 
         window.addEventListener('resize', () => this.position());
@@ -829,31 +728,18 @@ const UI = {
         const inRuby = sel.empty && rubyAt(state, sel.from);
         on(this.bRuby, inRuby || (!sel.empty && state.doc.rangeHasMark(sel.from, sel.to, ruby)));
         this.bRuby.disabled = !(inRuby || (sel.empty && cellBefore(state, sel.from)) || (!sel.empty && $f.parent === sel.$to.parent && !state.doc.rangeHasMark(sel.from, sel.to, wari) && ANNOTATABLE.test(state.doc.textBetween(sel.from, sel.to))));
-        // the settings of the paragraphs in the selection: shown when they are the same, else the field is empty
-        const dirs = new Set(), cols = new Set();
-        state.doc.nodesBetween(sel.from, sel.to, node => {
-            if (node.type === S.group) { dirs.add(node.attrs.dir); if (node.attrs.dir === 'v') cols.add(node.attrs.cols); return false; }
-            return true;
-        });
-        const one = set => (set.size === 1 ? [...set][0] : null);
-        const dir = one(dirs), c = one(cols);
-        if (c !== null && ![...this.selCols.options].some(o => o.value === String(c))) {   // a value from before that the list does not have
-            const o = el('option', { value: String(c) }); o.textContent = String(c);
-            const at = [...this.selCols.options].find(x => +x.value > c);
-            this.selCols.firstChild.insertBefore(o, at || null);
-        }
+        // the settings of the page (the document)
+        const dirs = new Set();
+        state.doc.descendants(node => { if (node.type === S.group) { dirs.add(node.attrs.dir); return false; } return true; });
+        const dir = dirs.size === 1 ? [...dirs][0] : null;
         this.dir = dir;
         this.bDir.firstChild.className = 'fa-solid ' + (dir === 'h' ? 'fa-grip-lines' : dir === 'v' ? 'fa-grip-lines-vertical' : 'fa-shuffle');
-        titled(this.bDir, dir === 'h' ? 'Horizontal page (tap: vertical)' : dir === 'v' ? 'Vertical page (tap: horizontal)' : 'Mixed (tap: vertical)',
-            dir === 'h' ? 'Trang ngang (chạm: dọc)' : dir === 'v' ? 'Trang dọc (chạm: ngang)' : 'Lẫn lộn (chạm: dọc)');
+        titled(this.bDir, dir === 'h' ? 'Horizontal (tap: vertical)' : 'Vertical (tap: horizontal)', dir === 'h' ? 'Ngang (chạm: dọc)' : 'Dọc (chạm: ngang)');
         this.bDir.disabled = !dirs.size || !view.editable;
-        this.selCols.value = c !== null ? String(c) : '';
-        this.selCols.disabled = !cols.size || !view.editable;
-        this.bPage.disabled = !view.editable;
         this.position();
 
     },
-    setSettings(change) { setSettings(change)(this.view.state, this.view.dispatch); },   // the page, or the paragraphs of the selection
+    setSettings(change) { setSettings(change)(this.view.state, this.view.dispatch); },   // the page (the whole document)
 };
 
 // the box to write a ruby: a field (Quốc Ngữ, with Telex), the readings of the dictionary, the script (QN, PA, QATT), the side, each character
@@ -1089,7 +975,6 @@ const NomEditor = {
                 'Mod-Alt-1': setHeading(1), 'Mod-Alt-2': setHeading(2), 'Mod-Alt-0': setBlockType(S.paragraph),
                 'Mod-Shift-d': toggleWari,
                 'Mod-Shift-r': openRuby,
-                'Backspace': joinGroupBackward, 'Delete': joinGroupForward, 'Mod-Enter': pageBreak,
             }),
             keymap(baseKeymap),
             history(),
@@ -1102,6 +987,8 @@ const NomEditor = {
         view = new EditorView(element, {
             state: EditorState.create({ schema, doc: emptyDoc(), plugins }),
             editable: () => editable,
+            // the direction of the page on the editor too (css: a vertical page is as wide as its columns)
+            attributes: st => { const g = st.doc.firstChild && st.doc.firstChild.firstChild; return { class: g && g.attrs.dir === 'h' ? 'h' : 'v' }; },
             dispatchTransaction(tr) {
                 view.updateState(view.state.apply(tr));
                 if (tr.docChanged && changed) changed();
