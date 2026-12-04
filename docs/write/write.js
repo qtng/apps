@@ -5,8 +5,9 @@ with how often a character is in the texts (ink-freq.txt) and how often it was t
 word of the dictionary of js/ime.js with the characters before the cursor comes first).
 
 While writing, the first candidate stands at the cursor (a preview); 2 s after the last stroke it is taken (the strokes fade out in the last
-second; a new stroke stops that and the time starts again). A tap on another candidate takes that one at once. The button ⏸ on the pad stops
-the automatic taking: then only a tap takes a candidate.
+second; a new stroke stops that and the time starts again). A tap on another candidate takes that one at once. The candidates stay after
+taking: a tap on one of them later replaces the character taken (until the next character is written). The button ⏸ on the pad stops the
+automatic taking: then only a tap takes a candidate.
 */
 (() => {
   const sealed = window.Sealed ? Sealed.claim() : null;   // at the top level, while the page loads
@@ -32,6 +33,9 @@ the automatic taking: then only a tap takes a candidate.
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ } };
 
   let strokes = [], current = null, list = [], pending = null;   // list: the candidates [{ cp, ch, reading }]; pending: the first, shown at the cursor
+  // the character taken last, while its candidates are still shown: a tap on one of them replaces it (at any time, until new strokes are
+  // recognised, the text is cleared or a Backspace deletes text)
+  let taken = null;   // { at: its place in the text, ch }
 
   // ---- the fonts: the CJK fonts of js/fonts.js (as the seal generator), Pen first
   const fonts = (typeof qattFontsShown === 'function' ? qattFontsShown() : (window.QATT_FONTS || [])).filter(f => f.cjk);
@@ -141,7 +145,7 @@ the automatic taking: then only a tap takes a candidate.
     const before = state.text.slice(Math.max(0, state.cursor - 3), state.cursor).join('');
     const ctx = c => { for (let n = Array.from(before).length; n > 0; n--) if (words.has(Array.from(before).slice(-n).join('') + c.ch)) return n; return 0; };
     const head = scored.slice(0, CONTEXT).map((c, i) => ({ c, i, n: ctx(c) })).sort((a, b) => b.n - a.n || a.i - b.i).map(x => x.c);
-    list = head.concat(scored.slice(CONTEXT)).slice(0, SHOWN);
+    list = head.concat(scored.slice(CONTEXT)).slice(0, SHOWN); taken = null;
     for (const c of list) c.reading = readingOf.get(c.ch) || '';
     pending = list[0] || null;
     answered = id;
@@ -157,7 +161,11 @@ the automatic taking: then only a tap takes a candidate.
       if (c.reading && window.Readings && Readings.fill) Readings.fill(r, c.reading); else r.textContent = c.reading || ' ';
       const g = document.createElement('span'); g.className = 'g'; g.textContent = c.ch;
       b.append(r, g);
-      b.onclick = () => { pending = c; take(); };
+      if (!strokes.length && taken) b.classList.toggle('first', c.ch === taken.ch);
+      b.onclick = () => {
+        if (strokes.length) { pending = c; take(); return; }
+        if (taken && state.text[taken.at] === taken.ch && c.ch !== taken.ch) replaceTaken(c.ch);
+      };
       cands.append(b);
     });
     cands.scrollLeft = 0;
@@ -170,11 +178,22 @@ the automatic taking: then only a tap takes a candidate.
     stopTimer();
     if (!strokes.length) return;
     if (answered !== asked || !pending) { if (ready) takeWhenAnswered = true; return; }   // the answer to the last stroke is still coming
+    taken = { at: state.cursor, ch: pending.ch };
     insert(pending.ch);
-    clearPad();
+    clearPad(true);
   }
-  function clearPad() {
-    strokes = []; current = null; list = []; pending = null; asked++; answered = asked; takeWhenAnswered = false;
+  // another candidate in place of the character taken last (its use moves to the new one)
+  function replaceTaken(ch) {
+    const old = taken.ch.codePointAt(0), cp = ch.codePointAt(0);
+    if (state.use[old] > 1) state.use[old]--; else delete state.use[old];
+    state.use[cp] = (state.use[cp] || 0) + 1;
+    state.text[taken.at] = ch; taken.ch = ch;
+    save(); showCands(); render();
+  }
+  // the pad emptied; keep: the candidates stay (after taking), else they go too
+  function clearPad(keep) {
+    strokes = []; current = null; pending = null; asked++; answered = asked; takeWhenAnswered = false;
+    if (!keep) { list = []; taken = null; }
     stopTimer(); draw(); showCands(); render();
   }
 
@@ -223,6 +242,7 @@ the automatic taking: then only a tap takes a candidate.
     if (e.button > 0) return;
     e.preventDefault(); canvas.setPointerCapture(e.pointerId);
     stopTimer();   // the strokes back to full opacity, the time starts again after this stroke
+    if (!strokes.length && taken) { list = []; taken = null; showCands(); }   // a new character: the candidates of the one before go
     current = point(e); draw();
   });
   canvas.addEventListener('pointermove', e => {
@@ -245,7 +265,7 @@ the automatic taking: then only a tap takes a candidate.
       if (!strokes.length) { clearPad(); return; }
       draw(); recognize(); startTimer(); return;
     }
-    if (state.cursor > 0) { state.text.splice(state.cursor - 1, 1); state.cursor--; save(); render(); }
+    if (state.cursor > 0) { state.text.splice(state.cursor - 1, 1); state.cursor--; save(); if (taken) clearPad(); else render(); }
   }
   const move = d => { take(); state.cursor = Math.max(0, Math.min(state.text.length, state.cursor + d)); save(); render(); };
   $('left').onclick = () => move(-1);
