@@ -304,8 +304,8 @@ automatic taking: then only a tap takes a candidate.
   $('left').onclick = () => move(-1);
   $('right').onclick = () => move(1);
   $('back').onclick = backspace;
-  $('space').onclick = () => {   // with strokes on the pad: they are dropped (no space); else an ideographic space at the cursor
-    if (strokes.length) { clearPad(); return; }
+  $('space').onclick = () => {   // with strokes on the pad: the preview is taken at once (as after the 1.5 s, no space); else an ideographic space at the cursor
+    if (strokes.length) { take(); return; }
     if (taken && taken.at >= state.cursor) taken.at++;
     state.text.splice(state.cursor, 0, '\u3000'); state.cursor++;
     save(); render();
