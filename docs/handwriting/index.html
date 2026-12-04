@@ -14,17 +14,7 @@
   <style>
     :root { --ink: #2b2118; --accent: #a8362a; --paper: #f7efdc; --line: #e4d9c0; --muted: #7b6c58; }
     body { margin: 0; background: var(--paper); color: var(--ink); }
-    /* the header of the pages of qatt.org and the Chunom site (.hero), as the seal generator; on a phone it gives its room to the pad */
-    .hero {
-      background:
-        radial-gradient(60rem 22rem at 50% -6rem, rgba(168, 54, 42, .10), transparent 70%),
-        linear-gradient(180deg, var(--paper) 0%, #fffdf8 100%);
-      border-bottom: 1px solid #e8dcc0;
-      color: var(--ink);
-    }
-    .hero .lead { max-width: 38rem; color: #4a3d30; }
-    main { margin: 0 auto; padding: 0 .75rem 2rem; }
-    @media (max-width: 991.98px) { .hero { display: none; } main { padding-top: .6rem; } }
+    main { margin: 0 auto; padding: .6rem .75rem 2rem; }
 
     /* one device, as a handheld console: the screen (the text), the keys, the candidates and the pad */
     .device { max-width: 30rem; margin: 0 auto; padding: .65rem; display: grid; gap: .55rem;
@@ -94,13 +84,6 @@
   </style>
 </head>
 <body>
-<header class="hero pt-4 pb-3 mb-3 mb-lg-4">
-  <div class="container text-center">
-    <div class="han mb-1">寫字</div>
-    <h1 class="mb-2" data-vi="Viết tay">Handwriting</h1>
-    <p class="lead mx-auto mb-0" data-vi="Viết chữ Nôm bằng tay và sao chép văn bản.">Write Chữ Nôm by hand and copy the text.</p>
-  </div>
-</header>
 <main>
   <div class="device">
     <div class="ctl fontrow">
