@@ -47,8 +47,6 @@ automatic taking: then only a tap takes a candidate.
     screen.style.fontFamily = fam; cands.style.setProperty('--cand-font', fam);
   };
   fontSelect.addEventListener('change', setFont);
-  const step = d => { const i = fonts.findIndex(f => f.family === fontSelect.value); fontSelect.value = fonts[(i + d + fonts.length) % fonts.length].family; setFont(); };
-  $('font-prev').onclick = () => step(-1); $('font-next').onclick = () => step(1);
   setFont();
 
   // ---- the text with a simulated cursor (no field: the keyboard of a phone stays closed)
@@ -307,6 +305,12 @@ automatic taking: then only a tap takes a candidate.
   $('left').onclick = () => move(-1);
   $('right').onclick = () => move(1);
   $('back').onclick = backspace;
+  $('space').onclick = () => {   // an ideographic space at the cursor (what is written is taken first)
+    take();
+    if (taken && taken.at >= state.cursor) taken.at++;
+    state.text.splice(state.cursor, 0, '\u3000'); state.cursor++;
+    save(); render();
+  };
   $('clear').onclick = () => {
     if (!state.text.length && !strokes.length) return;
     if (!confirm(t('Clear the whole text?', 'Xoá toàn bộ văn bản?'))) return;
