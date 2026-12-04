@@ -4,7 +4,7 @@ their order (recognizer.js, in a worker); its file is a sealed file of chunom.or
 with how often a character is in the texts (char-frequency.txt) and how often it was taken here, and put in their context (a character that makes a
 word of the dictionary of js/ime.js with the characters before the cursor comes first).
 
-While writing, the first candidate stands at the cursor (a preview); 2 s after the last stroke it is taken (the strokes fade out in the last
+While writing, the first candidate stands at the cursor (a preview); 1.5 s after the last stroke it is taken (the strokes fade out in the last
 second; a new stroke stops that and the time starts again). A tap on another candidate takes that one at once. The candidates stay after
 taking: a tap on one of them later replaces the character taken (until the next character is written). The button ⏸ on the pad stops the
 automatic taking: then only a tap takes a candidate.
@@ -15,7 +15,7 @@ automatic taking: then only a tap takes a candidate.
   const MODEL = '/chunom/js/handwriting-model.sealed';
   const FREQ = '/apps/handwriting/char-frequency.txt';
   const DICT = '/chunom/js/ime_dict.json';
-  const TAKE_MS = 2000, FADE_MS = 1000;            // taken 2 s after the last stroke, the strokes fade out in the last second
+  const TAKE_MS = 1500, FADE_MS = 1000;            // taken 1.5 s after the last stroke, the strokes fade out in the last second
   const POOL = 200, SHOWN = 20, CONTEXT = 10;      // candidates weighed, shown, put in their context
   const FREQ_WEIGHT = 0.5, FREQ_ALPHA = 0.5, USE_COUNTS = 10, PART_PENALTY = 2;   // as the keyboard NomKey
   const KEY = 'qattHandwriting1';
@@ -178,14 +178,13 @@ automatic taking: then only a tap takes a candidate.
     showLook();
   }
 
-  // ---- the character chosen (the preview while writing, else the one taken) with a magnifier: its popup of the dictionary (js/detail.js of
+  // ---- the button Search: the character chosen (the preview while writing, else the one taken): its popup of the dictionary (js/detail.js of
   // chunom.org, loaded when it is first wanted), with its character and the reading shown (?detail=…&r=… in the address while it is open)
   const look = $('look');
   const chosen = () => strokes.length ? pending : (taken && list.find(c => c.ch === taken.ch)) || null;
   function showLook() {
     const c = list.length ? chosen() : null;
     look.hidden = !c;
-    if (c) look.querySelector('.g').textContent = c.ch;
   }
   let detailJs = null;
   const loadDetail = () => detailJs || (detailJs = new Promise((ok, fail) => {
@@ -305,8 +304,8 @@ automatic taking: then only a tap takes a candidate.
   $('left').onclick = () => move(-1);
   $('right').onclick = () => move(1);
   $('back').onclick = backspace;
-  $('space').onclick = () => {   // an ideographic space at the cursor (what is written is taken first)
-    take();
+  $('space').onclick = () => {   // with strokes on the pad: they are dropped (no space); else an ideographic space at the cursor
+    if (strokes.length) { clearPad(); return; }
     if (taken && taken.at >= state.cursor) taken.at++;
     state.text.splice(state.cursor, 0, '\u3000'); state.cursor++;
     save(); render();

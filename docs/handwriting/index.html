@@ -60,8 +60,6 @@
     .cand-row .cands { flex: 1 1 auto; min-width: 0; border: 0; }
     .look { flex: 0 0 auto; display: flex; align-items: center; gap: .3rem; margin: .3rem 0 .3rem .5rem; padding: 0 .6rem; }   /* the primary button of the theme */
     .look[hidden] { display: none; }
-    .look .g { font-family: var(--cand-font, var(--font-cjk)), serif; font-size: 1.5rem; line-height: 1; }
-    .look .bi { font-size: .95rem; }
     .cands { display: flex; gap: .25rem; overflow-x: auto; min-height: 3.6rem; padding: .2rem .1rem;
       border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); scrollbar-width: thin; }
     .cand { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 2.9rem; padding: .2rem .35rem;
@@ -117,7 +115,7 @@
     <div class="side d-grid gap-2">
       <div class="cand-row">
         <div id="cands" class="cands" aria-label="Candidates" data-vi-aria-label="Các chữ gợi ý"></div>
-        <button id="look" type="button" class="look btn btn-cinnabar" hidden title="Look it up" data-vi-title="Tra chữ"><i class="bi bi-search"></i><span class="g"></span></button>
+        <button id="look" type="button" class="look btn btn-cinnabar" hidden title="Look it up" data-vi-title="Tra chữ"><span data-vi="Tra">Search</span></button>
       </div>
       <div id="pad-wrap" class="pad-wrap">
         <canvas id="pad" aria-label="Writing pad" data-vi-aria-label="Bảng viết"></canvas>
@@ -128,7 +126,7 @@
             <button id="left" type="button" class="btn btn-quiet" title="Left" data-vi-title="Sang trái"><i class="bi bi-arrow-left"></i></button>
             <button id="right" type="button" class="btn btn-quiet" title="Right" data-vi-title="Sang phải"><i class="bi bi-arrow-right"></i></button>
           </span>
-          <button id="space" type="button" class="btn btn-quiet space" title="Space" data-vi-title="Dấu cách"><span class="bar"></span></button>
+          <button id="space" type="button" class="btn btn-quiet space" title="Space (with strokes on the pad: clear the pad)" data-vi-title="Dấu cách (khi ô vẽ có nét: xoá ô vẽ)"><span class="bar"></span></button>
           <button id="back" type="button" class="btn btn-quiet" title="Backspace" data-vi-title="Xoá lùi"><i class="bi bi-backspace"></i></button>
         </div>
         <button id="pause" type="button"><i class="bi bi-pause-fill"></i></button>
