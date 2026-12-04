@@ -72,7 +72,7 @@
     /* wide screens: the screen and the keys on the left, the candidates and the pad on the right */
     @media (min-width: 992px) {
       main { max-width: 64rem; }
-      .device { max-width: 62rem; grid-template-columns: minmax(0, 1fr) 26rem; grid-template-areas: "bezel side" "keys side" "grille side";
+      .device { max-width: 62rem; grid-template-columns: minmax(0, 1fr) 26rem; grid-template-areas: "keys side" "bezel side" "grille side";
         align-items: start; border-radius: 2.2rem; padding: 1.2rem; gap: .8rem 1.2rem; }
       .bezel { grid-area: bezel; } .ctl { grid-area: keys; } .grille { grid-area: grille; align-self: end; } .side { grid-area: side; }
       .screen { height: 17rem; font-size: 2.6rem; }
@@ -91,10 +91,6 @@
 </header>
 <main>
   <div class="device">
-    <div class="bezel">
-      <div id="screen" class="screen" aria-live="polite"><span id="text"></span></div>
-      <div class="label"><span><span class="led"></span>Chữ Nôm</span><span id="count" class="count"></span></div>
-    </div>
     <div class="ctl d-grid gap-2">
       <div class="fontrow">
         <button id="font-prev" type="button" class="btn btn-quiet" title="Previous font" data-vi-title="Phông trước"><i class="bi bi-chevron-left"></i></button>
@@ -108,6 +104,10 @@
         <button id="clear" type="button" class="btn btn-quiet" title="Clear all" data-vi-title="Xoá hết"><i class="bi bi-trash3"></i></button>
         <button id="copy" type="button" class="btn btn-cinnabar"><span class="idle"><i class="bi bi-copy"></i> <span class="word" data-vi="Sao chép">Copy</span></span><span class="copied"><i class="bi bi-check-lg"></i> <span class="word" data-vi="Đã chép">Copied</span></span></button>
       </div>
+    </div>
+    <div class="bezel">
+      <div id="screen" class="screen" aria-live="polite"><span id="text"></span></div>
+      <div class="label"><span><span class="led"></span>Chữ Nôm</span><span id="count" class="count"></span></div>
     </div>
     <div class="side d-grid gap-2">
       <div id="cands" class="cands" aria-label="Candidates" data-vi-aria-label="Các chữ gợi ý"></div>
