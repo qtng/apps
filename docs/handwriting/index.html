@@ -50,6 +50,14 @@
     .keys .btn, .fontrow .btn { padding: .4rem .5rem; }
     #copy .copied, #copy.done .idle { display: none; }
     #copy.done .copied { display: inline; }
+    /* the candidates and, at their right, the character chosen with a magnifier: its popup of the dictionary (js/detail.js) */
+    .cand-row { display: flex; align-items: stretch; gap: .3rem; min-width: 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
+    .cand-row .cands { flex: 1 1 auto; min-width: 0; border: 0; }
+    .look { flex: 0 0 auto; display: flex; align-items: center; gap: .2rem; margin: .3rem 0; padding: 0 .55rem; border-radius: .6rem;
+      border: 1px solid var(--line); background: #fffdf8; color: #2b2118; box-shadow: 0 .1rem .3rem rgba(60, 40, 20, .12); }
+    .look[hidden] { display: none; }
+    .look .g { font-family: var(--cand-font, var(--font-cjk)), serif; font-size: 1.5rem; line-height: 1; }
+    .look .bi { color: var(--muted); font-size: .95rem; }
     .cands { display: flex; gap: .25rem; overflow-x: auto; min-height: 3.6rem; padding: .2rem .1rem;
       border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); scrollbar-width: thin; }
     .cand { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 2.9rem; padding: .2rem .35rem;
@@ -112,7 +120,10 @@
       <div class="label"><span><span class="led"></span>Chữ Nôm</span><span class="count"><span id="ms" class="ms" title="Time of the last recognition" data-vi-title="Thời gian nhận dạng gần nhất"></span><span id="count"></span></span></div>
     </div>
     <div class="side d-grid gap-2">
-      <div id="cands" class="cands" aria-label="Candidates" data-vi-aria-label="Các chữ gợi ý"></div>
+      <div class="cand-row">
+        <div id="cands" class="cands" aria-label="Candidates" data-vi-aria-label="Các chữ gợi ý"></div>
+        <button id="look" type="button" class="look" hidden title="Look it up" data-vi-title="Tra chữ"><span class="g"></span><i class="bi bi-search"></i></button>
+      </div>
       <div id="pad-wrap" class="pad-wrap">
         <canvas id="pad" aria-label="Writing pad" data-vi-aria-label="Bảng viết"></canvas>
         <div id="status"></div>
