@@ -14,7 +14,22 @@
   <style>
     :root { --ink: #2b2118; --accent: #a8362a; --paper: #f7efdc; --line: #e4d9c0; --muted: #7b6c58; }
     body { margin: 0; background: var(--paper); color: var(--ink); }
-    main { margin: 0 auto; padding: .6rem .75rem 2rem; }
+    /* the header of the pages of qatt.org and the Chunom site (.hero): the look of the theme "classic"; other themes override it */
+    .hero {
+      background:
+        radial-gradient(60rem 22rem at 50% -6rem, rgba(168, 54, 42, .10), transparent 70%),
+        linear-gradient(180deg, var(--paper) 0%, #fffdf8 100%);
+      border-bottom: 1px solid #e8dcc0;
+      color: var(--ink);
+    }
+    .hero h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: clamp(2rem, 6vw, 3.2rem); letter-spacing: .01em; }
+    .hero .han { color: var(--accent); font-size: 1.25rem; letter-spacing: .5em; padding-left: .5em; }
+    @media (max-width: 575.98px) {
+      .hero { padding-top: 1rem !important; padding-bottom: .6rem !important; margin-bottom: .8rem !important; }
+      .hero .han { letter-spacing: .3em; margin-bottom: .2rem !important; }
+      .hero h1 { margin-bottom: 0 !important; }
+    }
+    main { margin: 0 auto; padding: 0 .75rem 2rem; }
 
     /* one device, as a handheld console: the screen (the text), the keys, the candidates and the pad */
     .device { max-width: 30rem; margin: 0 auto; padding: .65rem; display: grid; gap: .55rem;
@@ -46,12 +61,11 @@
     #copy .copied, #copy.done .idle { display: none; }
     #copy.done .copied { display: inline; }
     /* the candidates and, at their right, the character chosen with a magnifier: its popup of the dictionary (js/detail.js) */
-    .cand-row { display: flex; align-items: stretch; gap: .3rem; min-width: 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
+    .cand-row { display: flex; align-items: stretch; gap: .3rem; min-width: 0; }
     .cand-row .cands { flex: 1 1 auto; min-width: 0; border: 0; }
-    #look.look { flex: 0 0 auto; align-self: center; margin-left: .5rem; padding: .15rem .55rem; font-size: .85rem; line-height: 1.2; }   /* as the keys on the pad (btn-quiet), smaller than the theme's 1.05rem */
+    #look.look { flex: 0 0 auto; align-self: center; margin-left: .5rem; padding: .25rem 1rem; font-size: .85rem; line-height: 1.2; }   /* as the keys on the pad (btn-quiet), smaller than the theme's 1.05rem */
     .look[hidden] { display: none; }
-    .cands { display: flex; gap: .25rem; overflow-x: auto; min-height: 3.6rem; padding: .2rem .1rem;
-      border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); scrollbar-width: thin; }
+    .cands { display: flex; gap: .25rem; overflow-x: auto; min-height: 3.6rem; padding: .2rem .1rem; scrollbar-width: thin; }
     .cand { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 2.9rem; padding: .2rem .35rem;
       border-radius: .5rem; border: 1px solid transparent; background: transparent; color: #2b2118; }
     .cand .r { font-size: .72rem; color: var(--muted); line-height: 1.1; margin-bottom: .1rem; white-space: nowrap; }
@@ -84,6 +98,12 @@
   </style>
 </head>
 <body>
+<header class="hero pt-4 pb-3 mb-3 mb-lg-4">
+  <div class="container text-center">
+    <div class="han mb-1">寫字</div>
+    <h1 class="mb-0" data-vi="Viết tay">Handwriting</h1>
+  </div>
+</header>
 <main>
   <div class="device">
     <div class="ctl fontrow">
