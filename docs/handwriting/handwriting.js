@@ -14,7 +14,7 @@ automatic taking: then only a tap takes a candidate.
 
   const MODEL = '/chunom/js/handwriting-model.sealed';
   const FREQ = '/apps/handwriting/char-frequency.txt';
-  const DICT = '/chunom/js/ime_dict.json';
+  const DICT = 'https://cdn.qatt.org/dict/ime_dict.json';
   const TAKE_MS = 1500, FADE_MS = 1000;            // taken 1.5 s after the last stroke, the strokes fade out in the last second
   const POOL = 200, SHOWN = 20, CONTEXT = 10;      // candidates weighed, shown, put in their context
   const FREQ_WEIGHT = 0.5, FREQ_ALPHA = 0.5, USE_COUNTS = 10, PART_PENALTY = 2;   // as the keyboard NomKey
