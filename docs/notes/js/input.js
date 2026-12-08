@@ -6,7 +6,7 @@ Modes (the dropdown in the menu, app.js):
   'telex'   Telex: Vietnamese is typed with Telex in the text; the words stay Latin
   'off'     no Telex: for a keyboard or system method that writes Quốc Ngữ itself
 In both the key bar shows the candidates of the word before the caret: QATT first, PA second, then the Chữ Nôm characters (the first of them marked);
-after QATT characters the variants. Space takes the first Chữ Nôm candidate (Shift+Space does not); Enter keeps the word as typed and clears the candidates, so that a space after it stays a space. The QATT and PA cells stay whole: the caret does not stop inside one, Backspace and Delete remove a whole cell,
+after QATT characters the variants. Space takes the first Chữ Nôm candidate (Shift+Space does not); Enter keeps the word as typed, as a cell of Quốc Ngữ (a word node of editor.js, deleted whole). The QATT and PA cells stay whole: the caret does not stop inside one, Backspace and Delete remove a whole cell,
 joiners that join nothing go.
 
   NomInput.plugin            the ProseMirror plugin (editor.js puts it first)
@@ -82,13 +82,7 @@ const NomInput = (() => {
   };
 
   // Space takes the preselected candidate (the first Chữ Nôm character of the word before the caret); without one it is as usual, and so is
-  // Shift+Space (a plain space after a word that stays Latin). Enter clears the candidates of the word (a second Enter is a line break)
-  const dismiss = () => {
-    if (!candidates().length) return false;
-    dismissed = { pos: view.state.selection.from, doc: view.state.doc };
-    if (api.onUpdate) api.onUpdate();
-    return true;
-  };
+  // Shift+Space (a plain space after a word that stays Latin). Enter makes the word a cell of Quốc Ngữ (handleKeyDown)
   const takeFirst = () => {
     const c = candidates().find(k => k.first);
     if (!c) return false;
@@ -106,10 +100,18 @@ const NomInput = (() => {
         shiftDown = e.shiftKey;
         if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return false;
         if (!e.shiftKey && e.key === ' ' && takeFirst()) return true;
-        if (!e.shiftKey && e.key === 'Enter' && dismiss()) return true;   // Enter keeps the word as typed and clears the candidates: a space after it stays a space
+        // Enter keeps the word before the caret as Quốc Ngữ: it becomes a word cell (editor.js qnPlugin); a second Enter is a line break
+        if (!e.shiftKey && e.key === 'Enter' && wordBefore()) { v.dispatch(v.state.tr.setMeta('qnClose', true)); dismissed = null; return true; }
         const b = block(v.state);
         if (!b) return false;
         if (e.key !== 'Backspace' && e.key !== 'Delete') return false;
+        // a word cell goes whole (it is one position of the document)
+        const sel = v.state.selection, near = e.key === 'Backspace' ? sel.$head.nodeBefore : sel.$head.nodeAfter;
+        if (sel.empty && near && near.type.name === 'qn') {
+          const at = sel.head;
+          v.dispatch((e.key === 'Backspace' ? v.state.tr.delete(at - 1, at) : v.state.tr.delete(at, at + 1)).scrollIntoView());
+          return true;
+        }
         const back = e.key === 'Backspace', pos = b.at;
         const cell = cellAt(b.text, pos, back ? 'before' : 'after');
         if (!cell || (b.text.codePointAt(cell.start) < 0xF0000 && !RUBY_START.test(b.text.slice(cell.start, cell.end)))) return false;   // other text: as usual
