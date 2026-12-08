@@ -1,9 +1,9 @@
 /*
 The editor of Nôm Notes (notes/): the editor of Scrolls as a part that the app (app.js) mounts once and gives every document to (NomEditor below).
 
-A document is doc > section > group > (paragraph | heading)+: one page without end (2026-12-03). The group holds the direction of the whole
-document; the page is 1200 px of the document (app.js, css): horizontal its width, the text flows down without end; vertical its height, the
-columns run right to left without end (the field scrolls sideways). `cols` (characters per column) is no longer used. A stored document with several pages (or sections) becomes one page with the settings of the
+A document is doc > section > group > (paragraph | heading)+: one scroll (2026-12-08; before, one page of 1200 px). The group holds the direction of
+the whole document; the scroll has format.rows characters per column (app.js, css): vertical its height (a handscroll, the columns run right to left
+without end, the field scrolls sideways), horizontal its width (a hanging scroll, the text flows down without end). `cols` (characters per column) is no longer used. A stored document with several pages (or sections) becomes one page with the settings of the
 first (upgrade, normalizePlugin). Two-column text (warichu) is a mark; the layout lays it out as segments (inline decorations), a vertical page
 gets its height (the length of a column) here. ProseMirror comes from js/prosemirror.js (window.PM, built in the
 private repository), the Telex input and the dictionaries from /chunom/js/ime.js.
@@ -482,7 +482,7 @@ class Layout {
             view.dispatch(view.state.tr.setMeta(layoutKey, DecorationSet.create(view.state.doc, decos)).setMeta('addToHistory', false));
             return;   // the update schedules the next pass: a run moves when the runs before it have changed
         }
-        // ruby: a reading of single cells (Chữ Nôm, PA, QATT) is set over its base, each cell 0.54 of the base (smaller only from three cells a
+        // ruby: a reading of single cells (Chữ Nôm, PA, QATT) is set over its base, each cell 0.4 of the base (the narrow lane between the columns) (smaller only from three cells a
         // character). When they fit, each sits in the middle of its share; when not, the cells of one ruby move together (they overlap) and the
         // outer ones end at the ends of the base, so that the readings of neighbouring characters do not overlap. A Latin reading (Quốc Ngữ)
         // longer than its base is narrowed
@@ -491,7 +491,7 @@ class Layout {
             if (!base || !rt || !rt.textContent) continue;
             if (rt.classList.contains('cells')) {
                 const len = cellsOf(base.textContent).length, n = Math.max(1, rt.children.length), share = len / n;
-                const f = Math.min(0.54, 1.08 * share);   // in em of the base
+                const f = Math.min(0.4, 0.8 * share);   // in em of the base
                 const gap = n * f <= len ? share - f : (len - n * f) / Math.max(1, n - 1);   // between two cells, in em of the base
                 const size = f.toFixed(3) + 'em', g = (gap / f).toFixed(3) + 'em';   // the gap in em of the reading
                 if (rt.style.fontSize !== size) rt.style.fontSize = size;
@@ -987,6 +987,8 @@ const NomEditor = {
         view = new EditorView(element, {
             state: EditorState.create({ schema, doc: emptyDoc(), plugins }),
             editable: () => editable,
+            // the app keeps the caret in view itself while writing (app.js follow: in the middle of the field when a column is longer than it)
+            handleScrollToSelection: () => !!(NomEditor.onScroll && NomEditor.onScroll()),
             // the direction of the page on the editor too (css: a vertical page is as wide as its columns)
             attributes: st => { const g = st.doc.firstChild && st.doc.firstChild.firstChild; return { class: g && g.attrs.dir === 'h' ? 'h' : 'v' }; },
             dispatchTransaction(tr) {

@@ -145,11 +145,11 @@ window.notesApp = { store, ready, flush() } is for the tests.
   // Editing is an entry of its own in the history (state.edit), so the back button of the phone does the same.
   function setEditing(on, push) {
     if (on && push && !(history.state && history.state.edit)) history.pushState({ fromList: true, edit: true }, '', location.hash);
-    if (on && zoom !== 100) setZoom(100, true);   // the zoom is for reading: editing is at 100 % (its slider is not there)
     NomEditor.setEditable(on);
     $('view-editor').classList.toggle('reading', !on);
     buttons();
     renderKeys();
+    if (state.current) { if (on) fitWriting(); else { measureFit(fitVertical === null ? verticalOf(state.current) : fitVertical); setZoom(100, true); } }
   }
   const stopEditing = () => { setEditing(false); save().then(() => freshen()); };
   $('edit-btn').addEventListener('click', () => { setEditing(true, true); NomEditor.focus(); freshen(); });
@@ -501,7 +501,7 @@ window.notesApp = { store, ready, flush() } is for the tests.
 
   // ----- font, style, size, table: they belong to the document (doc.format: only what differs from the defaults) -----
   const FONTS = qattFontsShown().filter(f => f.cjk);   // js/fonts.js decides which fonts this visitor has; its default is the default here
-  const FORMAT_DEFAULTS = { font: (FONTS.find(f => f.default) || FONTS[0]).family, textSize: 24, decoding: 'qatt' };
+  const FORMAT_DEFAULTS = { font: (FONTS.find(f => f.default) || FONTS[0]).family, decoding: 'qatt' };
   const formatOf = doc => ({ ...FORMAT_DEFAULTS, ...(doc && doc.format && typeof doc.format === 'object' ? doc.format : {}) });
   const keepFormat = (key, value) => { const doc = state.current; if (!doc || state.shared) return; doc.format = { ...(doc.format || {}), [key]: value }; if (value === FORMAT_DEFAULTS[key]) delete doc.format[key]; schedule(); };
   // the font with its Latin, the PA behind it, then the Chữ Nôm fonts of the Chunom site (js/fonts.js)
@@ -555,40 +555,105 @@ window.notesApp = { store, ready, flush() } is for the tests.
     $('set-style').append(b);
   }
 
-  // The page is 1200 px of the document long (2026-12-03): horizontal its width (the text flows down without end), vertical its height (the columns
-  // go on to the left without end). On opening it is zoomed to fit the screen (`fit`: the width of the field, a vertical page its height); that
-  // is 100 %. The zoom (the slider, reading only) is not kept: every document opens at 100 %. The font size of the document (format.textSize, px of
-  // the page) scales only the text in its page, so that more or less fits on it.
-  const BASE = 32, PAGE = 1200;
+  // The scroll (2026-12-08): a vertical text is a handscroll of a fixed height (format.rows characters per column and a margin above and below,
+  // css), its columns go on to the left without end; a horizontal text is a hanging scroll of a fixed width (rows characters per line) that grows
+  // downwards. On opening it is zoomed to fit the screen (`fit`, px of a character: the height of the field, a horizontal scroll its width); that
+  // is 100 %. The zoom (the slider when reading, two fingers or Ctrl + wheel always) is not kept: every document opens at 100 %.
+  const ROWS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40], DEFAULT_ROWS = 16;
+  const marginOf = rows => 1 + 0.08 * rows;   // the margin above and below the characters, in em (css --margin)
   try { localStorage.removeItem('nomNotesZoom'); } catch (e) { /* nothing kept */ }   // the zooms an earlier version kept
   const room = () => { const f = $('field'), cs = getComputedStyle(f); return Math.max(160, f.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)); };
-  // the height for a vertical page: the field without its padding at the top and a margin below (its big padding below is room for the keyboard)
-  const roomHigh = () => { const f = $('field'), cs = getComputedStyle(f); return Math.max(160, f.clientHeight - parseFloat(cs.paddingTop) - 16); };
+  // the height for a vertical scroll: the field without a margin of 16 px above and below
+  const roomHigh = () => Math.max(160, $('field').clientHeight - 32);
   // the direction of a stored document (the first group, or a section of the first version); new documents are vertical
   const verticalOf = doc => {
     const find = n => { if (!n || typeof n !== 'object') return null; if (n.attrs && (n.attrs.dir === 'h' || n.attrs.dir === 'v')) return n.attrs.dir; for (const c of n.content || []) { const d = find(c); if (d) return d; } return null; };
     return find(doc && doc.content) !== 'h';
   };
-  let zoom = 100, fit = 1, fitWidth = 0, fitVertical = null;
+  // the characters per column (line) of a document; a document of the page of 1200 px (format.textSize, before 2026-12-08) becomes a scroll with
+  // as many characters per column as its page had (at most 40); one that kept the default size gets the default
+  function rowsOf(doc) {
+    const f = doc && doc.format || {};
+    if (Number.isInteger(f.rows) && f.rows >= ROWS[0] && f.rows <= ROWS[ROWS.length - 1]) return f.rows;
+    if (Number.isFinite(f.textSize) && f.textSize > 0 && f.textSize !== 24) return Math.max(ROWS[0], Math.min(ROWS[ROWS.length - 1], Math.floor(1200 / f.textSize) - 1));
+    return DEFAULT_ROWS;
+  }
+  let zoom = 100, fit = 24, fitWidth = 0, fitVertical = null;
   function measureFit(vertical) {
+    const rows = rowsOf(state.current), m = marginOf(rows);
     fitWidth = $('field').clientWidth;
     fitVertical = vertical;
-    fit = (vertical ? roomHigh() : room()) / PAGE;
+    fit = vertical ? roomHigh() / (rows + 2 * m) : room() / (rows + 2 * m);
   }
   function applySize(relayout = true) {   // a zoom alone needs no new layout: the layout is in em
-    const doc = state.current, s = fit * zoom / 100, set = (k, v) => document.documentElement.style.setProperty(k, v);
-    set('--page', (PAGE * s).toFixed(2) + 'px');
-    set('--room', room().toFixed(0) + 'px');
-    set('--unit', (BASE * s).toFixed(3) + 'px');   // the zoom keeps the point under the fingers in these units
-    set('--doc-size', (textSizeOf(doc) * s).toFixed(2) + 'px');
+    const s = fit * zoom / 100, set = (k, v) => document.documentElement.style.setProperty(k, v);
+    set('--rows', String(rowsOf(state.current)));
+    set('--unit', s.toFixed(3) + 'px');   // the zoom keeps the point under the fingers in these units
+    set('--doc-size', s.toFixed(2) + 'px');
     if (relayout) NomEditor.relayout();
+  }
+  // Writing (2026-12-08): the zoom makes a whole column (horizontal: a line) fit the field above the keyboard, the whole scroll when there is room,
+  // but never smaller than MIN_WRITE px a character; a column that does not fit then follows the caret: it stays in the middle of the field
+  // (follow, ProseMirror's own scrolling replaced). A new height of the field (the keyboard comes or goes) fits again; two fingers zoom by hand.
+  const MIN_WRITE = 22;
+  function writeSize() {
+    const rows = rowsOf(state.current), m = marginOf(rows), h = fitVertical === false ? room() : roomHigh();
+    const whole = h / (rows + 2 * m), column = h / (rows + 0.4);
+    return whole >= MIN_WRITE ? whole : Math.max(MIN_WRITE, column);
+  }
+  const caretPoint = () => {
+    const view = NomEditor.view;
+    try { const c = view.coordsAtPos(view.state.selection.head); return { x: (c.left + c.right) / 2, y: (c.top + c.bottom) / 2 }; } catch (e) { return undefined; }
+  };
+  function fitWriting() {
+    if (!state.current || !NomEditor.editable) return;
+    const z = 100 * writeSize() / fit;
+    if (Math.abs(z - zoom) > 0.5) setZoom(z, true, caretPoint());
+    requestAnimationFrame(() => requestAnimationFrame(follow));
+  }
+  function follow() {
+    if (!state.current || !NomEditor.editable) return false;
+    const f = $('field'), fr = f.getBoundingClientRect(), grp = f.querySelector('.grp'), sec = f.querySelector('.sec'), c = caretPoint();
+    if (!grp || !sec || !c) return false;
+    const vertical = grp.classList.contains('v'), em = parseFloat(getComputedStyle(grp).fontSize) || 20;
+    const gr = grp.getBoundingClientRect(), sr = sec.getBoundingClientRect();
+    // along one axis: the text (gr) whole when it fits, else the caret in the middle, but not further than the edges of the scroll (sr): no desk
+    // beyond its ends while the text goes on
+    const along = (lo, size, glo, ghi, slo, shi, at) => {
+      if (ghi - glo <= size - 16) return glo < lo || ghi > lo + size ? (glo + ghi) / 2 - (lo + size / 2) : 0;
+      let d = at - (lo + size / 2);
+      d = Math.max(d, Math.min(0, slo - lo));                 // the start of the scroll not below / right of the start of the field
+      d = Math.min(d, Math.max(0, shi - (lo + size)));        // its end not above / left of the end of the field
+      return d;
+    };
+    // across: the caret with two characters of room on either side
+    const across = (lo, size, at) => at < lo + 2 * em ? at - lo - 2 * em : at > lo + size - 2 * em ? at - (lo + size - 2 * em) : 0;
+    if (vertical) {
+      f.scrollTop += along(fr.top, f.clientHeight, gr.top, gr.bottom, sr.top, sr.bottom, c.y);
+      f.scrollLeft += across(fr.left, f.clientWidth, c.x);
+    } else {
+      f.scrollLeft += along(fr.left, f.clientWidth, gr.left, gr.right, sr.left, sr.right, c.x);
+      f.scrollTop += along(fr.top, f.clientHeight, Infinity, -Infinity, sr.top, sr.bottom, c.y);   // the lines: the caret in the middle
+    }
+    return true;
+  }
+  NomEditor.onScroll = follow;
+  // the field changed its height (the keyboard, the bars of the editing mode): writing fits again; reading fits the scroll again
+  {
+    let lastH = 0;
+    new ResizeObserver(() => {
+      const h = $('field').clientHeight;
+      if (!state.current || $('view-editor').hidden || h === lastH) { lastH = h; return; }
+      lastH = h;
+      if (NomEditor.editable) fitWriting(); else { measureFit(fitVertical === null ? verticalOf(state.current) : fitVertical); applySize(); }
+    }).observe($('field'), { box: 'border-box' });
   }
   // the direction changed (the button of the bar): the page fits the screen again
   new MutationObserver(() => {
     const pm = $('editor').querySelector('.ProseMirror');
     if (!pm || !state.current) return;
     const v = pm.classList.contains('v');
-    if (fitVertical !== null && v !== fitVertical) { measureFit(v); applySize(); }
+    if (fitVertical !== null && v !== fitVertical) { measureFit(v); applySize(); fitWriting(); }
   }).observe($('editor'), { subtree: true, attributes: true, attributeFilter: ['class'] });
   const step25 = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round((Number(v) || 100) / 25) * 25));
   // the zoom: the point of the document under `at` (client coordinates; default the middle of the field) stays where it is; on opening a vertical
@@ -598,7 +663,7 @@ window.notesApp = { store, ready, flush() } is for the tests.
     $('read-zoom').value = zoom;
     const f = $('field'), fr = f.getBoundingClientRect(), ed = $('editor');
     const p0 = at || { x: fr.left + f.clientWidth / 2, y: fr.top + f.clientHeight / 2 };
-    const unitNow = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--unit')) || BASE;
+    const unitNow = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--unit')) || fit;
     const r0 = ed.getBoundingClientRect(), u0 = unitNow();
     const ux = (p0.x - r0.left) / u0, uy = (p0.y - r0.top) / u0;   // the point in units of the pages
     applySize(false);
@@ -612,10 +677,10 @@ window.notesApp = { store, ready, flush() } is for the tests.
     place();   // at once (the new sizes are laid out when they are read), and again when the layout of the pages is done
     requestAnimationFrame(() => requestAnimationFrame(place));
   };
-  // pinch with two fingers on the document (reading), Ctrl + wheel or a pinch on a touchpad: the zoom (the zoom of the browser stays off: it would
+  // pinch with two fingers on the document (reading and editing), Ctrl + wheel or a pinch on a touchpad: the zoom (the zoom of the browser stays off: it would
   // also enlarge the bars)
   {
-    const field = $('field'), reading = () => !NomEditor.editable;
+    const field = $('field');
     let pinch = null, frame = 0, next = null;
     const later = (value, at) => { next = { value, at }; if (!frame) frame = requestAnimationFrame(() => { frame = 0; setZoom(next.value, true, next.at); }); };
     const spread = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
@@ -630,7 +695,7 @@ window.notesApp = { store, ready, flush() } is for the tests.
     });
     const scaleBy = s => parts().forEach(el => { el.style.transform = s === 1 ? '' : `scale(${s})`; });
     field.addEventListener('touchstart', e => {
-      if (e.touches.length !== 2 || !reading()) return;
+      if (e.touches.length !== 2) return;
       pinch = { d: spread(e.touches), z: zoom, at: mid(e.touches), s: 1 };
       origin(pinch.at);
     }, { passive: true });
@@ -666,24 +731,26 @@ window.notesApp = { store, ready, flush() } is for the tests.
     });
     field.addEventListener('touchcancel', endPinch);
     field.addEventListener('wheel', e => {
-      if (!e.ctrlKey || !reading()) return;
+      if (!e.ctrlKey) return;
       e.preventDefault();
       later((next && frame ? next.value : zoom) * Math.exp(-e.deltaY * 0.01), { x: e.clientX, y: e.clientY });
     }, { passive: false });
   }
-  // the font size of the document: one of the sizes of the list, in px (24 by default)
-  const TEXT_SIZES = [14, 16, 18, 20, 24, 28, 32, 36, 48, 72, 96];
-  function textSizeOf(doc) {
-    const f = doc && doc.format || {};
-    return TEXT_SIZES.includes(f.textSize) ? f.textSize : 24;
+  // the characters per column (line) of the document: the select of the format bar; a change fits the scroll to the screen again
+  {
+    const g = $('set-rows').querySelector('optgroup');
+    for (const n of ROWS) { const o = new Option(n + ' chars', String(n)); o.setAttribute('data-vi', n + ' chữ'); g.append(o); }
   }
-  const setFontSize = (value, user) => {
-    const n = Number(value), v = TEXT_SIZES.includes(n) ? n : 24;
-    $('set-size').value = String(v);
-    if (user) keepFormat('textSize', v);
+  const setRows = (value, user) => {
+    const n = Number(value), v = ROWS.includes(n) ? n : rowsOf(state.current);
+    if (![...$('set-rows').options].some(o => o.value === String(v))) { const o = new Option(v + ' chars', String(v)); o.setAttribute('data-vi', v + ' chữ'); $('set-rows').querySelector('optgroup').append(o); }
+    $('set-rows').value = String(v);
+    if (user) { keepFormat('rows', v); if (state.current && state.current.format) delete state.current.format.textSize; }
+    measureFit(fitVertical === null ? verticalOf(state.current) : fitVertical);
     applySize();
+    fitWriting();
   };
-  $('set-size').addEventListener('change', () => { setFontSize($('set-size').value, true); NomEditor.focus(); });
+  $('set-rows').addEventListener('change', () => { setRows($('set-rows').value, true); NomEditor.focus(); });
   // a new width of the screen (turned, a window): the page fits again; a new height alone (the keyboard) changes nothing
   window.addEventListener('resize', () => { if (!state.current) return; if ($('field').clientWidth !== fitWidth) measureFit(fitVertical); applySize(); });
 
@@ -702,7 +769,7 @@ window.notesApp = { store, ready, flush() } is for the tests.
   function applyFormat(doc) {
     const f = formatOf(doc);
     measureFit(verticalOf(doc));
-    setFont(f.font); setFontSize(textSizeOf(doc)); setZoom(100); useDecoding(f.decoding);
+    setFont(f.font); setRows(rowsOf(doc)); setZoom(100); useDecoding(f.decoding);
   }
 
   // ----- delete and undo -----
