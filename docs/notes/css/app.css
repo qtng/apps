@@ -102,26 +102,30 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* the field: the pages of the document on the dark desk of the app */
 .field { flex: 1; min-height: 0; overflow: auto; padding: 1rem .75rem 40vh; }
 #editor { width: max-content; min-width: 0; margin: 0 auto; }
-#editor .ProseMirror { width: var(--page, 1200px); }   /* the page: 1200 px of the document, zoomed to the screen (app.js); zooming scales it with the text, the font size of the document does not */
+/* the scroll (2026-12-08): its height (a vertical text; horizontal: its width, a hanging scroll) is --rows characters and a margin above and below,
+   its length grows with the text. The size of a character on the screen is only the zoom (app.js sets --doc-size: the scroll fits the screen at 100 %) */
+#editor .ProseMirror { width: max-content; --margin: calc((1 + .08 * var(--rows, 16)) * 1em); }
 #editor .ProseMirror { outline: none; font-family: var(--doc-font), var(--nom), serif; font-size: var(--doc-size, 32px); }
-.ProseMirror .sec { position: relative; margin: 0 0 2rem; padding: .5em 0; border-radius: 4px; background: var(--field-bg, #efe6cf); color: var(--field-ink, #1b1814); text-shadow: var(--field-shadow, none);
+/* the grid (2026-12-08): every column (horizontal: line) has the same pitch, whatever it holds: a cell of 1 em and a narrow lane for the reading
+   (ruby, .4 em) between it and the next one. A reading does not widen its column; the cinnabar marks (circles, lines, punctuation, the reading marks)
+   are painted over the text and take no room at all, as on the old documents. Headings take whole pitches (h1 two, h2 one). --pitch is a length in px
+   of the size of the document (not em), so that it is the same in a heading */
+#editor .ProseMirror { --pitch: calc(var(--doc-size, 32px) * 1.5); }
+.ProseMirror .grp, .ProseMirror .grp p, .ProseMirror .grp h2 { line-height: var(--pitch); }
+.ProseMirror .grp h1 { line-height: calc(2 * var(--pitch)); }
+.ProseMirror .sec { position: relative; margin: 0 0 2rem; padding: 1.5em var(--margin); border-radius: 4px; background: var(--field-bg, #efe6cf); color: var(--field-ink, #1b1814); text-shadow: var(--field-shadow, none);
   caret-color: var(--field-ink, #1b1814); box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .45); }
 .ProseMirror .grp { position: relative; }
-.ProseMirror .sec:last-child > .grp:last-child { padding-bottom: .5em; border-bottom: 1px dotted color-mix(in srgb, currentColor 35%, transparent); }   /* the end of the document */
 .ProseMirror p, .ProseMirror h1, .ProseMirror h2 { margin: 0; font-weight: normal; font-family: inherit; }
 .ProseMirror h1 { font-size: 1.6em; }
-.ProseMirror h2 { font-size: 1.25em; }
-/* a page of horizontal paragraphs: plain flowing text */
-.ProseMirror .grp.h { line-height: 1.6; }
-.ProseMirror .grp.h h1, .ProseMirror .grp.h h2 { line-height: 1.4; margin-bottom: .3em; }
-/* the vertical page: 1200 px of the document high (--page), columns right to left without end; at least as wide as the screen, the text
-   starts at its right edge and the field scrolls sideways when it is longer */
+.ProseMirror h2 { font-size: 1.2em; }
+/* the vertical scroll: --rows characters high, columns right to left without end; the field scrolls sideways when it is longer than the screen */
 /* (the field of a vertical page scrolls from the right: it opens at the start of the text, and a growing text does not move it) */
 .field:has(.ProseMirror.v) { direction: rtl; padding-bottom: 1rem; }   /* (the page fits the height: no room below it, the keyboard makes the field smaller) */
 .field #editor { direction: ltr; }
-#editor .ProseMirror.v { width: max-content; min-width: var(--room, 100%); }
-.ProseMirror .grp.v { writing-mode: vertical-rl; text-orientation: upright; line-height: 1.6; width: max-content; min-width: var(--room, 100%); height: var(--page, 1200px); }
-.ProseMirror .grp.v h1, .ProseMirror .grp.v h2 { margin-left: .3em; }
+.ProseMirror .grp.h { width: calc(var(--rows, 16) * 1em + .05em); min-height: calc(var(--rows, 16) * .5em); }
+.ProseMirror.v .sec { padding: var(--margin) 2em; }
+.ProseMirror .grp.v { writing-mode: vertical-rl; text-orientation: upright; width: max-content; min-width: calc(var(--rows, 16) * .5em); height: calc(var(--rows, 16) * 1em + .05em); }
 /* two-column text: segments set by editor.js (half size, two lines = one line of the main text, whole cells) */
 .ProseMirror .wari { opacity: .8; }
 .ProseMirror .seg { display: inline-block; box-sizing: content-box; font-size: .5em; line-height: 1; block-size: 2em; vertical-align: text-top; line-break: anywhere; word-break: break-all; }
@@ -130,17 +134,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ProseMirror .mk { display: inline-block; inline-size: 0; block-size: 1em; }
 /* ruby: the base keeps its cell; the reading sits beside it (horizontal: over, vertical: right), narrowed along the line by editor.js (--rs) */
 .ProseMirror .rb { position: relative; }
-.ProseMirror .grp p:has(.rb), .ProseMirror .grp h1:has(.rb), .ProseMirror .grp h2:has(.rb) { line-height: 2.2; }
 /* the box of a character differs with the font (--rt-a, --rt-d, --rt-bw: its content area in em, measured by editor.js; the reference is Pen: 1.16 above,
    .288 below the baseline, 1.448 wide), the ink in it does not move as much: the reading and the line are set back by what the box lacks (the factors from
    measuring the fonts); --bem is the size of the base in px, whatever the size of the reading */
 @property --bem { syntax: '<length>'; inherits: true; initial-value: 0px; }
 .ProseMirror .rb { --bem: 1em; }
-.ProseMirror .rb .rt { position: absolute; font-size: .54em; line-height: 1; white-space: nowrap; pointer-events: none; user-select: none; opacity: .85; text-orientation: mixed; }
+.ProseMirror .rb .rt { position: absolute; font-size: .4em; line-height: 1; white-space: nowrap; pointer-events: none; user-select: none; opacity: .85; text-orientation: mixed; }
 .ProseMirror .grp.h .rb .rt { left: 50%; transform: translateX(-50%) scaleX(var(--rs, 1)); }
-.ProseMirror .grp.h .rb[data-side="over"] .rt { bottom: calc(100% + (1.16 - var(--rt-a, 1.16)) * .5 * var(--bem) - .24 * var(--bem)); }
+.ProseMirror .grp.h .rb[data-side="over"] .rt { bottom: calc(100% + (1.16 - var(--rt-a, 1.16)) * .5 * var(--bem) - .21 * var(--bem)); }
 .ProseMirror .grp.v .rb .rt { top: 50%; transform: translateY(-50%) scaleY(var(--rs, 1)); }
-.ProseMirror .grp.v .rb[data-side="over"] .rt { left: calc(100% + (1.448 - var(--rt-bw, 1.448)) * .28 * var(--bem) - .14 * var(--bem)); }
+.ProseMirror .grp.v .rb[data-side="over"] .rt { left: calc(100% + (1.448 - var(--rt-bw, 1.448)) * .28 * var(--bem) - .18 * var(--bem)); }
 /* a reading of single cells: spread over the whole base, each cell in an equal share (editor.js sets the size) */
 .ProseMirror .grp .rb .rt.cells { display: flex; justify-content: center; align-items: center; transform: none; }
 .ProseMirror .rb .rt.cells > span { flex: none; inline-size: 1em; display: flex; justify-content: center; }
@@ -293,7 +296,7 @@ input.doc-title:focus { border-color: var(--accent); }
 .size-btn[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
 .fmtbar .page-tools button { width: 36px; height: 40px; }
 .fmtbar .ime-select { max-width: 6.5rem; }
-.fmtbar .size-select { flex: none; width: 4.8em; max-width: none; }   /* the longest entry is "96px": always the same width */
+.fmtbar .size-select { flex: none; width: 6.4em; max-width: none; }   /* the longest entry is "40 chars": always the same width */
 
 /* shared (somebody else's link): reading only; the owner shares and ends the link from the bar */
 #view-editor.shared #edit-btn, #view-editor.shared #menu-btn { display: none; }
@@ -301,14 +304,14 @@ input.doc-title:focus { border-color: var(--accent); }
 .home-logo img { width: 36px; height: 36px; border-radius: 8px; }
 #view-editor.shared #back { display: none; }
 
-/* the style of the document covers the whole screen of the document: behind the bars (they stay legible: dark and a little transparent) and the pages */
-#view-editor { background: var(--field-bg, var(--bg)); color: var(--field-ink, var(--ink)); }
+/* the screen of a document is the desk of the app; the scroll (.sec) on it has the style of the document (2026-12-08; before, the style covered the
+   whole screen and the page had no edge). The bars stay dark and a little transparent */
+#view-editor { background: var(--bg); color: var(--ink); }
 #view-editor .appbar, #view-editor .fmtbar, #view-editor .keybar { background: color-mix(in srgb, var(--bar) 80%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: var(--ink); }
 #view-editor .appbar { z-index: 7; }   /* its menus above the format bar and the pages (the blur makes the bar a layer of its own) */
 #view-editor .keybar { z-index: 5; }
 
-/* the pages have no background of their own and no edge: they sit on the style of the screen; only the dotted lines between the pages remain */
-.ProseMirror .sec { background: none; box-shadow: none; outline: 0; border-radius: 0; }
+.ProseMirror .sec { border-radius: 2px; box-shadow: 0 .4rem 1.4rem rgba(0, 0, 0, .55); }
 
 #view-editor.reading .doc-title { cursor: default; }
 
