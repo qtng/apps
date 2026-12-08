@@ -52,6 +52,15 @@ const schema = new Schema({
             toDOM: n => ['h' + n.attrs.level, 0],
         },
         text: { group: 'inline' },
+        // a word of Quốc Ngữ (Latin letters, digits; 2026-12-08): one cell of the grid like a Chữ Nôm character, the word written across it, small;
+        // it cannot be edited inside, only deleted whole. The word before the caret stays text while it is typed (the input box, qnPlugin)
+        qn: {
+            group: 'inline', inline: true, atom: true, selectable: false, draggable: false,
+            attrs: { text: { default: '' } },
+            leafText: n => n.attrs.text,
+            parseDOM: [{ tag: 'span.qn', getAttrs: d => ({ text: d.getAttribute('data-text') || d.textContent || '' }) }],
+            toDOM: n => ['span', { class: 'qn', 'data-text': n.attrs.text, contenteditable: 'false' }, ['span', { class: 'qn-t' }, n.attrs.text]],
+        },
     },
     marks: {
         warichu: { excludes: 'warichu ruby', parseDOM: [{ tag: 'span.wari' }], toDOM: () => ['span', { class: 'wari' }, 0] },
@@ -206,6 +215,95 @@ function wariFix(state) {
     return tr.docChanged ? tr : null;
 }
 const openRuby = () => { RubyBox.open(); return true; };
+
+// ---------------------------------------------------------------- Quốc Ngữ in cells
+// Every run of Latin letters and digits becomes a word node (qn) as soon as it is not the word just before the caret any more (the caret moved,
+// a space or another character followed, Enter); the word before the caret is the input box: Telex and the candidates work on it as text.
+// One space between two words goes (the edge of the cell parts them; the text of the document gets it back, docText); every other space is a whole
+// cell (css word-spacing). Not in two-column text (it keeps its small letters). Not during a composition of the keyboard (after it).
+const QN_RUN = /[\p{Script=Latin}\p{M}0-9]+/gu;
+const qnKey = new PluginKey('qn');
+// the open word: the run of Latin text that ends at the caret ({ from, to } or null)
+function openRun(state) {
+    const sel = state.selection;
+    if (!sel.empty || !sel.$head.parent.isTextblock) return null;
+    const $h = sel.$head, before = $h.nodeBefore;
+    if (!before || !before.isText || schema.marks.warichu.isInSet(before.marks)) return null;
+    const m = /[\p{Script=Latin}\p{M}0-9]+$/u.exec(before.text);
+    return m ? { from: $h.pos - m[0].length, to: $h.pos } : null;
+}
+function qnFix(state, close) {
+    const tr = state.tr, open = close ? null : openRun(state), edits = [];
+    state.doc.descendants((node, pos) => {
+        if (!node.isTextblock) return true;
+        const start = pos + 1;
+        node.forEach((child, offset) => {
+            if (!child.isText || schema.marks.warichu.isInSet(child.marks)) return;
+            for (const m of child.text.matchAll(QN_RUN)) {
+                const from = start + offset + m.index, to = from + m[0].length;
+                if (!(open && open.to === to)) edits.push({ from, to, node: S.qn.create({ text: m[0] }, null, child.marks) });
+            }
+        });
+        // a single space between two words (a word node, or Latin letters that are or become one): the edge of the cell parts them (the browser
+        // writes a no-break space before a word node)
+        const text = node.textBetween(0, node.content.size, null, n => (n.type === S.qn ? '\ue000' : '\ufffc'));
+        for (const m of text.matchAll(/(?<=[\p{Script=Latin}\p{M}0-9\ue000])[ \u00a0](?=[\p{Script=Latin}\p{M}0-9\ue000])/gu)) {
+            const at = start + m.index, child = state.doc.nodeAt(at);
+            if (child && child.isText && !schema.marks.warichu.isInSet(child.marks)) edits.push({ from: at, to: at + 1, node: null });
+        }
+        return false;
+    });
+    edits.sort((a, b) => b.from - a.from);
+    for (const e of edits) { if (e.node) tr.replaceWith(e.from, e.to, e.node); else tr.delete(e.from, e.to); }
+    return tr.docChanged ? tr.setMeta(qnKey, true) : null;
+}
+let qnComposing = false;
+const qnPlugin = new Plugin({
+    key: qnKey,
+    appendTransaction(trs, old, state) {
+        if (qnComposing || (Layout.current && Layout.current.view.composing)) return null;
+        if (trs.some(t => t.getMeta(qnKey))) return null;
+        const close = trs.some(t => t.getMeta('qnClose'));
+        if (!close && !trs.some(t => t.docChanged || t.selectionSet || t.getMeta('qnCheck'))) return null;
+        const tr = qnFix(state, close);
+        return tr ? tr.setMeta('addToHistory', !trs.every(t => t.getMeta('addToHistory') === false)) : null;
+    },
+    props: {
+        // the open word looks like a cell too
+        decorations(state) {
+            const r = openRun(state);
+            return r ? DecorationSet.create(state.doc, [Decoration.inline(r.from, r.to, { class: 'qn-open' }, { inclusiveEnd: true })]) : null;
+        },
+        handleDOMEvents: {
+            compositionstart: () => { qnComposing = true; return false; },
+            compositionend: view => {
+                qnComposing = false;
+                setTimeout(() => view.dispatch(view.state.tr.setMeta('qnCheck', true)), 0);
+                return false;
+            },
+        },
+        clipboardTextSerializer: slice => fragmentText(slice.content),
+    },
+});
+// the text of a fragment: one textblock a line; a word node is its word, two words next to each other get the space between them back
+function fragmentText(fragment) {
+    const lines = [];
+    let line = null, prevWord = false;
+    const inline = n => {
+        if (line === null) line = '';
+        if (n.type === S.qn) { if (prevWord) line += ' '; line += n.attrs.text; prevWord = true; }
+        else if (n.isText) { line += n.text; prevWord = false; }
+        else { line += '￼'; prevWord = false; }
+    };
+    const walk = frag => frag.forEach(n => {
+        if (n.isInline) inline(n);
+        else if (n.isTextblock) { if (line !== null) lines.push(line); line = ''; prevWord = false; n.forEach(inline); lines.push(line); line = null; }
+        else walk(n.content);
+    });
+    walk(fragment);
+    if (line !== null) lines.push(line);
+    return lines.join('\n');
+}
 
 // ---------------------------------------------------------------- two-column text and bands: the layout
 const layoutKey = new PluginKey('layout');
@@ -454,6 +552,8 @@ class Layout {
                 l: parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), r: parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth) };
             const len = v ? sec.offsetHeight - pad.t - pad.b : sec.offsetWidth - pad.l - pad.r;   // the length of a column or line (the page, css)
             info.set(sec, { v, gap, len, pad, pitch: len + gap, em });
+            const sp = measure.widths([' '], cs, em, v)[0] / em;   // a space: a whole cell (css word-spacing)
+            if (Number.isFinite(sp) && sec.style.getPropertyValue('--sp-w') !== sp.toFixed(3)) sec.style.setProperty('--sp-w', sp.toFixed(3));
             sec.style.setProperty('--seg-shift', ((v ? measure.segShift(cs) : measure.segShiftH(cs)) / (em / 2)).toFixed(4) + 'em');   // two-column text on the axis of its line (em of the half size where it is used)
         }
         const runs = wariRuns(view.state.doc), mks = view.dom.querySelectorAll('i.mk');
@@ -481,6 +581,15 @@ class Layout {
             this.passes++;
             view.dispatch(view.state.tr.setMeta(layoutKey, DecorationSet.create(view.state.doc, decos)).setMeta('addToHistory', false));
             return;   // the update schedules the next pass: a run moves when the runs before it have changed
+        }
+        // the word cells: a vertical word is narrowed to the width of a column, a horizontal one takes whole cells
+        for (const q of view.dom.querySelectorAll('.qn')) {
+            const t = q.firstElementChild;
+            if (!t) continue;
+            const v = !!q.closest('.grp.v'), main = parseFloat(getComputedStyle(q).fontSize), w = t.offsetWidth;
+            if (!main || !w) continue;
+            if (v) { const qs = w > 1.1 * main ? (1.1 * main / w).toFixed(3) : '1'; if (q.style.getPropertyValue('--qs') !== qs) q.style.setProperty('--qs', qs); }
+            else { const qc = String(Math.max(1, Math.ceil(w / main - 0.05))); if (q.style.getPropertyValue('--qc') !== qc) q.style.setProperty('--qc', qc); }
         }
         // ruby: a reading of single cells (Chữ Nôm, PA, QATT) is set over its base, each cell 0.4 of the base (the narrow lane between the columns) (smaller only from three cells a
         // character). When they fit, each sits in the middle of its share; when not, the cells of one ruby move together (they overlap) and the
@@ -980,6 +1089,7 @@ const NomEditor = {
             history(),
             dropCursor(),
             normalizePlugin,
+            qnPlugin,
             layoutPlugin,
             uiPlugin,
             wariPlugin,
@@ -1011,12 +1121,15 @@ const NomEditor = {
         if (content && content.type === 'doc') { try { doc = schema.nodeFromJSON(upgrade(content)); doc.check(); } catch (e) { console.error('The document could not be read:', e); doc = null; } }
         RubyBox.close(false);
         view.updateState(EditorState.create({ schema, doc: doc || emptyDoc(), plugins: view.state.plugins }));
+        // the Latin words of a stored document become word cells (saved with the next change)
+        const fix = qnFix(view.state, true);
+        if (fix) view.updateState(view.state.apply(fix));
         changed = onChange || null;
         this.relayout();
         return !!doc || !content;
     },
     json: () => view.state.doc.toJSON(),
-    text: () => view.state.doc.textBetween(0, view.state.doc.content.size, '\n', '\ufffc'),
+    text: () => fragmentText(view.state.doc.content),
     get editable() { return editable; },
     setEditable(on) { editable = !!on; view.setProps({}); if (!on) RubyBox.close(false); UI.refresh(); },
     focus() { view.focus(); },

@@ -126,6 +126,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ProseMirror .grp.h { width: calc(var(--rows, 16) * 1em + .05em); min-height: calc(var(--rows, 16) * .5em); }
 .ProseMirror.v .sec { padding: var(--margin) 2em; }
 .ProseMirror .grp.v { writing-mode: vertical-rl; text-orientation: upright; width: max-content; min-width: calc(var(--rows, 16) * .5em); height: calc(var(--rows, 16) * 1em + .05em); }
+/* Quốc Ngữ in cells (2026-12-08): a word (the node qn, and the word being typed before the caret, .qn-open) is one cell of the grid like a
+   Chữ Nôm character, written across it: vertical small (narrowed to the column by editor.js, --qs), horizontal .75 em in whole cells (--qc).
+   A space is a whole cell (--sp-w: the advance of a space in the font, editor.js); readings, two-column text and the words keep their spaces */
+.ProseMirror .grp { word-spacing: calc((1 - var(--sp-w, .25)) * 1em); }
+.ProseMirror .rt, .ProseMirror .seg, .ProseMirror .qn, .ProseMirror .qn-open { word-spacing: normal; }
+.ProseMirror .qn { user-select: none; }
+.ProseMirror .qn-t { white-space: nowrap; line-height: 1; }
+.ProseMirror .grp.v .qn { display: inline-flex; writing-mode: horizontal-tb; width: 1em; height: 1em; align-items: center; justify-content: center; text-indent: 0; }
+.ProseMirror .grp.v .qn-t { font-size: .42em; transform: scaleX(var(--qs, 1)); }
+.ProseMirror .grp.v .qn-open { display: inline-flex; writing-mode: horizontal-tb; font-size: .42em; width: calc(1em / .42); height: calc(1em / .42); align-items: center; justify-content: center; white-space: nowrap; line-height: 1;
+  outline: 1px dashed color-mix(in srgb, currentColor 45%, transparent); outline-offset: -1px; }
+.ProseMirror .grp.h .qn { display: inline-block; inline-size: calc(var(--qc, 1) * 1em); text-align: center; }
+.ProseMirror .grp.h .qn-t { font-size: .75em; }
+.ProseMirror .grp.h .qn-open { font-size: .75em; outline: 1px dashed color-mix(in srgb, currentColor 45%, transparent); }
 /* two-column text: segments set by editor.js (half size, two lines = one line of the main text, whole cells) */
 .ProseMirror .wari { opacity: .8; }
 .ProseMirror .seg { display: inline-block; box-sizing: content-box; font-size: .5em; line-height: 1; block-size: 2em; vertical-align: text-top; line-break: anywhere; word-break: break-all; }

@@ -68,7 +68,8 @@ const DocsCore = (() => {
     const lines = [];
     const walk = n => {
       if (!n || typeof n !== 'object') return;
-      if (n.type === 'paragraph' || n.type === 'heading') { lines.push((n.content || []).map(c => (typeof c.text === 'string' ? c.text : '')).join('')); return; }
+      // a word cell (qn) is its word; two of them next to each other get the space between them back
+      if (n.type === 'paragraph' || n.type === 'heading') { let prev = false; lines.push((n.content || []).map(c => { const w = c.type === 'qn'; const t = w ? (prev ? ' ' : '') + ((c.attrs && c.attrs.text) || '') : (typeof c.text === 'string' ? c.text : ''); prev = w; return t; }).join('')); return; }
       (n.content || []).forEach(walk);
     };
     walk(content);
