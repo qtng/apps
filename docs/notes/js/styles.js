@@ -16,6 +16,9 @@ Only the pages have a style; the bars and the list keep the look of the app. Tex
 const DocStyles = (() => {
   // fibres of paper: noise in the colour r g b (0 to 1) with the opacity a
   const noise = (r, g, b, a) => `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} 0 0 0 ${a} 0'/></filter><rect width='220' height='220' filter='url(%23n)'/></svg>")`;
+  // the edict: a band of lozenges between two lines (one tile 24 × 8) and the staggered dots (one tile 24 × 24, two dots), in a grey of printed silver
+  const band = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'><g fill='none' stroke='%23858079' stroke-opacity='.8' stroke-width='.7'><path d='M0 .5H24M0 7.5H24'/><path d='M0 4L6 1.6 12 4 18 6.4 24 4M0 4L6 6.4 12 4 18 1.6 24 4'/></g><g fill='%23858079' fill-opacity='.7'><circle cx='6' cy='4' r='.9'/><circle cx='18' cy='4' r='.9'/></g></svg>";
+  const dots = "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><g fill='%23777169' fill-opacity='.24'><circle cx='6' cy='6' r='2.7'/><circle cx='18' cy='18' r='2.7'/></g></svg>";
   const list = [
     { id: 'dark', en: 'Dark', vi: 'Tối', bg: '#000', ink: '#fff', shadow: 'none', plain: true },
     { id: 'light', en: 'Light', vi: 'Sáng', bg: 'linear-gradient(#ececec, #dcdcdc)', ink: '#111', shadow: 'none', plain: true },
@@ -55,6 +58,19 @@ const DocStyles = (() => {
     { id: 'gold', en: 'Brushed aluminium', vi: 'Nhôm xước', formerly: [`url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.004 .9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .02 0 0 0 .5 -.1'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>"), linear-gradient(115deg, #8a5a12 0%, #d9a932 14%, #fbe38a 26%, #e1b23e 38%, #a8741a 52%, #e9c25a 66%, #fff0a8 76%, #c8932a 88%, #8a5a12 100%)`],
       bg: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='.004 .9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3 0 0 0 0 .32 0 0 0 0 .35 0 0 0 .18 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>"), linear-gradient(115deg, #c3c7cb 0%, #dde0e3 30%, #cfd3d7 55%, #e4e6e8 75%, #c6cacd 100%)`,
       ink: '#1f2428', shadow: '0 1px 0 rgba(255,255,255,.45)' },
+    // the edict (sắc phong; 2026-12-08, after an original edict of the owner): aged cream paper, the staggered dots of the edicts printed in grey,
+    // a band of lozenges along the top and the bottom edge of the scroll; black ink. The sizes are em of the document: they zoom with the text
+    { id: 'edict', en: 'Edict', vi: 'Sắc phong',
+      bg: [
+        `url("data:image/svg+xml;utf8,${band}") left top .4em / 2em .64em repeat-x`,
+        `url("data:image/svg+xml;utf8,${band}") left bottom .4em / 2em .64em repeat-x`,
+        `url("data:image/svg+xml;utf8,${dots}") center / .78em .78em repeat`,
+        'radial-gradient(ellipse 40% 60% at 18% 70%, rgba(150,110,50,.10), transparent 70%)',
+        'radial-gradient(ellipse 35% 50% at 82% 25%, rgba(150,110,50,.08), transparent 70%)',
+        noise(.42, .35, .22, .26),
+        'linear-gradient(175deg, #f2e8cf, #eadcbb)',
+      ].join(', '),
+      ink: '#1c1915', shadow: '0 0 1px rgba(20,16,10,.4)' },
   ];
   const defaultId = 'sakura-dusk';
   const css = s => `background: ${s.bg};\ncolor: ${s.ink};\ntext-shadow: ${s.shadow};` + (s.seal ? `\n--seal: ${s.seal};` : '');

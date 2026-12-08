@@ -269,12 +269,39 @@ const qnPlugin = new Plugin({
         return tr ? tr.setMeta('addToHistory', !trs.every(t => t.getMeta('addToHistory') === false)) : null;
     },
     props: {
-        // the open word looks like a cell too
+        // the open word looks like a cell too; next to a word cell the caret is drawn by the app (.qn-caret): the browser draws its own caret
+        // beside a cell that cannot be edited in the wrong place (across the whole column) or not at all
         decorations(state) {
-            const r = openRun(state);
-            return r ? DecorationSet.create(state.doc, [Decoration.inline(r.from, r.to, { class: 'qn-open' }, { inclusiveEnd: true })]) : null;
+            const r = openRun(state), decos = [];
+            if (r) decos.push(Decoration.inline(r.from, r.to, { class: 'qn-open' }, { inclusiveEnd: true }));
+            const sel = state.selection;
+            if (sel.empty && editable) {
+                const $h = sel.$head, b = $h.nodeBefore, a = $h.nodeAfter;
+                if ((b && b.type === S.qn) || (a && a.type === S.qn)) decos.push(Decoration.widget(sel.head, () => el('span', { className: 'qn-caret' }), { side: -1, marks: [], ignoreSelection: true, key: 'qn-caret' }));
+            }
+            return decos.length ? DecorationSet.create(state.doc, decos) : null;
+        },
+        attributes: state => {
+            const sel = state.selection, $h = sel.$head, b = $h.nodeBefore, a = $h.nodeAfter;
+            return sel.empty && editable && ((b && b.type === S.qn) || (a && a.type === S.qn)) ? { class: 'qn-caret-on' } : {};
         },
         handleDOMEvents: {
+            // a tap on a word cell puts the caret before it or after it (vertical: its upper or lower half; horizontal: left or right); the browser
+            // and ProseMirror put none there (the cell cannot be edited)
+            mousedown(view, e) {
+                if (!view.editable || e.button !== 0) return false;
+                const q = e.target && e.target.closest && e.target.closest('.qn');
+                if (!q || !view.dom.contains(q) || !q.parentNode) return false;
+                let pos;
+                try { pos = view.posAtDOM(q.parentNode, Array.prototype.indexOf.call(q.parentNode.childNodes, q)); } catch (err) { return false; }
+                const r = q.getBoundingClientRect(), after = q.closest('.grp.v') ? e.clientY > (r.top + r.bottom) / 2 : e.clientX > (r.left + r.right) / 2;
+                const node = view.state.doc.nodeAt(pos);
+                if (!node || node.type !== S.qn) return false;
+                e.preventDefault();
+                view.focus();
+                view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos + (after ? 1 : 0))));
+                return true;
+            },
             compositionstart: () => { qnComposing = true; return false; },
             compositionend: view => {
                 qnComposing = false;

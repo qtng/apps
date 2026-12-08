@@ -137,6 +137,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ProseMirror .grp.v .qn-t { font-size: .42em; transform: scaleX(var(--qs, 1)); }
 .ProseMirror .grp.v .qn-open { display: inline-flex; writing-mode: horizontal-tb; font-size: .42em; width: calc(1em / .42); height: calc(1em / .42); align-items: center; justify-content: center; white-space: nowrap; line-height: 1;
   outline: 1px dashed color-mix(in srgb, currentColor 45%, transparent); outline-offset: -1px; }
+/* the caret next to a word cell (editor.js): the browser's own is hidden there; a bar across the column (horizontal: across the line), blinking */
+.ProseMirror.qn-caret-on, .ProseMirror.qn-caret-on .sec { caret-color: transparent; }
+.ProseMirror .qn-caret { display: inline-block; inline-size: 0; block-size: 1em; position: relative; vertical-align: baseline; pointer-events: none; }
+.ProseMirror .qn-caret::after { content: ''; position: absolute; background: var(--field-ink, currentColor); opacity: 0; }
+.ProseMirror:focus .qn-caret::after { animation: qn-blink 1.06s steps(1) infinite; }
+.ProseMirror .grp.v .qn-caret::after { left: 0; right: 0; top: -1px; height: 2px; }
+.ProseMirror .grp.h .qn-caret::after { top: 0; bottom: 0; left: -1px; width: 2px; }
+@keyframes qn-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
 .ProseMirror .grp.h .qn { display: inline-block; inline-size: calc(var(--qc, 1) * 1em); text-align: center; }
 .ProseMirror .grp.h .qn-t { font-size: .75em; }
 .ProseMirror .grp.h .qn-open { font-size: .75em; outline: 1px dashed color-mix(in srgb, currentColor 45%, transparent); }
