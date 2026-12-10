@@ -1,6 +1,6 @@
 /*
 Nôm Notes: the list, the editor view, the saving (taken over from Qatt.org Notes, notes.js; the editor is the one of Scrolls, editor.js).
-Needs supabase.js and login.js of qatt.org, sync.js, lang.js, parser.js, qatt-text.js, pa-text.js, ime.js, fonts.js, prosemirror.js, styles.js, core.js, db.js, input.js, editor.js.
+Needs supabase.js and login.js (/chunom/js/), sync.js, lang.js, parser.js, qatt-text.js, pa-text.js, ime.js, fonts.js, prosemirror.js, styles.js, core.js, db.js, input.js, editor.js.
 Routes (history, so the back button of Android works): "#/" the list, "#/n/<id>" a document. A new document is written to the store at its first autosave that is not empty.
 window.notesApp = { store, ready, flush() } is for the tests.
 */

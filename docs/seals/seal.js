@@ -1,5 +1,5 @@
 /*
-The seal generator (docs/seals/index.html, chunom.org/apps/seals/): Chữ Nôm characters in a seal, drawn on a canvas in a CJK font of js/fonts.js (qatt.org), with worn edges, downloaded as a PNG.
+The seal generator (docs/seals/index.html, chunom.org/apps/seals/): Chữ Nôm characters in a seal, drawn on a canvas in a CJK font of js/fonts.js (/chunom/js/), with worn edges, downloaded as a PNG.
 
 The characters are typed in the field with js/ime.js (Telex and the Chữ Nôm candidates); only the Han characters of the field go into the seal.
 A space between two characters is an empty cell: the field turns it into a full-width space (U+3000) as soon as there are characters on both sides

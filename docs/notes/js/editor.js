@@ -13,7 +13,7 @@ private repository), the Telex input and the dictionaries from /chunom/js/ime.js
 'use strict';
 const { Schema, EditorState, EditorView, Plugin, PluginKey, TextSelection, Decoration, DecorationSet, keymap, history, undo, redo,
         baseKeymap, toggleMark, setBlockType, dropCursor, Fragment, Slice } = PM;
-const QATT = 'https://qatt.org';
+const SHARED = '/chunom';   // the shared scripts of chunom.org (/chunom/js/)
 
 const T = (en, vi) => (window.Lang ? Lang.t(en, vi) : en);
 const MIN_COLS = 2, MAX_COLS = 40, DEFAULT_COLS = 12;
@@ -663,13 +663,13 @@ function rubyView(mark) {
     return { dom, contentDOM, ignoreMutation: m => m.type !== 'selection' && !contentDOM.contains(m.target) };
 }
 
-// the scripts of a reading: Quốc Ngữ as it is, PA and QATT from parser.js, pa-text.js, qatt-text.js of qatt.org (loaded when first needed)
+// the scripts of a reading: Quốc Ngữ as it is, PA and QATT from parser.js, pa-text.js, qatt-text.js of /chunom/js/ (loaded when first needed)
 const Scripts = {
     KINDS: [['qn', 'QN'], ['pa', 'PA'], ['qatt', 'QATT']],
     ready: null, parser: null,
     load() {
         const js = (name, has) => has() ? Promise.resolve() : new Promise((ok, fail) => {
-            const sc = el('script', { src: `${QATT}/js/${name}` }); sc.onload = ok; sc.onerror = () => fail(new Error(name)); document.head.append(sc);
+            const sc = el('script', { src: `${SHARED}/js/${name}` }); sc.onload = ok; sc.onerror = () => fail(new Error(name)); document.head.append(sc);
         });
         return this.ready || (this.ready = js('parser.js', () => typeof VietnameseParser !== 'undefined')
             .then(() => Promise.all([js('pa-text.js', () => typeof PaText !== 'undefined'), js('qatt-text.js', () => typeof QattText !== 'undefined')]))

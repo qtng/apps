@@ -13,7 +13,7 @@ there after the version known here (then it comes back); one deleted in the acco
 was not changed here since (else it is uploaded again).
 
   await DocsSync.init()          the user (signed in for real) or null
-  DocsSync.user, DocsSync.service the SupabaseService (js/supabase.js of qatt.org) for the login dialog
+  DocsSync.user, DocsSync.service the SupabaseService (/chunom/js/supabase.js) for the login dialog
   await DocsSync.run(local, store, { skip })   local: the documents of the browser; store: db.js; skip: the id of the open document
                                  returns { docs, changed, incoming, conflict }: the documents after the sync, whether any changed here, the newer version
                                  of the open document from the account (or null), and whether the open document was changed here too (the app asks the user)

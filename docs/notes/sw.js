@@ -8,17 +8,17 @@ the next start uses the new files). Keep PRECACHE equal to what index.html loads
   - the dictionaries of ime.js: cached when first loaded and at install
   - the account (supabase.co) is never cached
 */
-const CACHE = 'nom-notes-v134';
+const CACHE = 'nom-notes-v135';
 const HERE = new URL('./', self.location).href;
 const at = p => new URL(p, HERE).href;
 const CDN = 'https://cdn.qatt.org/fonts/';
-const QATT = 'https://qatt.org/';
+const SHARED = new URL('/chunom/', self.location).href;   // the shared scripts of chunom.org (same origin; chunom.org needs nothing of qatt.org)
 const FA = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/';
 const PRECACHE = [
   './', 'css/app.css', 'js/lang.js', 'js/styles.js', 'js/core.js', 'js/db.js', 'js/sync.js', 'js/input.js', 'js/editor.js', 'js/app.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'js/prosemirror.js', 'css/prosemirror.css',
 ].map(at).concat([
-  QATT + 'js/parser.js', QATT + 'js/qatt-text.js', QATT + 'js/pa-text.js', QATT + 'js/fonts.js', QATT + 'vendor/supabase/supabase.min.js', QATT + 'js/supabase.js', QATT + 'js/login.js',
+  SHARED + 'js/parser.js', SHARED + 'js/qatt-text.js', SHARED + 'js/pa-text.js', SHARED + 'js/fonts.js', SHARED + 'vendor/supabase/supabase.min.js', SHARED + 'js/supabase.js', SHARED + 'js/login.js',
   FA + 'css/all.min.css', FA + 'webfonts/fa-solid-900.woff2',
   ...['pen-letters.woff2', 'pen-medium-letters.woff2', 'celluloid-letters.woff2', 'migoi-letters.woff2', 'phongthao-letters.woff2'].map(n => CDN + n),
 ]);
@@ -87,9 +87,9 @@ self.addEventListener('fetch', event => {
         return res;
       } catch (e) { const old = await cache.match(strip(req.url)); if (old) return old; throw e; }
     }
-    // a file of another address (qatt.org, cdnjs) is asked with CORS: a <script> asks without it, and its answer (opaque, not ok) would never renew the copy
+    // a file of another address (cdnjs, cdn.qatt.org) is asked with CORS: a <script> asks without it, and its answer (opaque, not ok) would never renew the copy
     const live = new URL(req.url).origin === self.location.origin ? new Request(req, { cache: 'no-cache' }) : new Request(req.url, { mode: 'cors', credentials: 'omit', cache: 'no-cache' });
-    if (strip(req.url) === QATT + 'js/fonts.js') {   // the list of the fonts: from the server first (a font renamed or added shows at once), the copy only offline or after 3 s
+    if (strip(req.url) === SHARED + 'js/fonts.js') {   // the list of the fonts: from the server first (a font renamed or added shows at once), the copy only offline or after 3 s
       try {
         const res = await Promise.race([fetch(live), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 3000))]);
         if (res.ok) { cache.put(key, res.clone()); return res; }

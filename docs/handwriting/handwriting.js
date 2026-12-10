@@ -1,6 +1,6 @@
 /*
 Handwriting (chunom.org/apps/handwriting/): Chữ Nôm written by hand in a pad, the text copied. The recognizer is a model that reads the strokes in
-their order (recognizer.js, in a worker); its file is a sealed file of chunom.org (js/sealed.js of qatt.org opens it). Its candidates are weighed
+their order (recognizer.js, in a worker); its file is a sealed file of chunom.org (js/sealed.js of chunom.org opens it). Its candidates are weighed
 with how often a character is in the texts (char-frequency.txt) and how often it was taken here, and put in their context (a character that makes a
 word of the dictionary of js/ime.js with the characters before the cursor comes first).
 
